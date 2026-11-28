@@ -4,6 +4,11 @@
 
 ## 2026-11-28
 
+### PPT 全篇行内数学公式原生 OMML 化与本地版同步
+
+- **新增跨平台纯 Python LaTeX → OMML 转换器（`src/visualization/omml.py`）**：将幻灯片正文、卡片、架构框与表格单元格中原本以纯文本下划线或 Unicode 书写的数学记号（如 `$L_{\mathrm{MSE}} + \gamma L_{\mathrm{KL}}$`、`$\lambda = 1/(\gamma D)$`、`$\sigma_{kd}^2$`、`$q^*(c \mid x) = p(c \mid z)$`、`$z \in \mathbb{R}^{10}$`、`$(p_{ij}-q_{ij})(1+\|z_i-\mu_j\|_2^2)^{-1}$`、`$f_\theta$`、`$g_\varphi$`、`$\tilde{x}_1$`、`$\hat{x}$`、`$K_{\mathrm{pred}} = K_{\mathrm{true}}$`、`$A_k, B_k$` 等）统一解析并嵌入 PowerPoint 原生可编辑公式节点（`<a14:m><m:oMath>`，Cambria Math 排版，继承周围字号、加粗与家族配色，消除纯文本拼写红线与下划线残留）。
+- **同步本地保存的结构调整（正文 30 页 + 附录 6 页，共 36 页）**：保留用户在 PowerPoint 中移除 `S03_statistics_roots` 与精简封面右下角说明的修改，同步更新页码、讲稿、目录索引与回归测试（新增原生 OMML 元素校验测试）。
+
 ### 开篇叙事重构：先讲深度聚类定义、方法谱系、遴选理由与各自特点（第 2–5 页）
 
 - **前 6 页叙事顺理成章（正文 29 → 31 页 + 6 页附录，总计 37 页）**：

@@ -1,6 +1,8 @@
-"""Build the 30 + 6 slide deck from results/tables, results/figures and presentation/assets.
+"""Build the 31 + 6 slide self-contained deck from results/tables, results/figures and presentation/assets.
 
 One message per slide: the title states the finding, the body shows the evidence.
+Every concept, model, derivation, dataset, metric, and experiment is explained directly
+on the slides without relying on the audience to read the repository or original papers.
 Every number on a slide and in the speaker notes is read from results/tables at build
 time; a missing table value renders as an em dash. Speaker notes are bound to slides
 by the IDs in presentation/speaker_notes.md and may use {fact} placeholders.
@@ -45,8 +47,8 @@ FONT = "Microsoft YaHei"
 DASH = "—"
 
 SLIDE_IDS = [
-    "S01_cover", "S05_core_idea", "S06_paradigms", "S06b_why_methods", "S06c_method_traits",
-    "S02_question", "S04_pixel_distance",
+    "S01_cover", "S05_core_idea", "S04_pixel_distance", "S06_paradigms", "S06b_why_methods", "S06c_method_traits",
+    "S02_question", "S06d_basics_ae_classic",
     "S07_dec", "S08_idec", "S09_vade", "S10_contrastive", "S11_pretrained",
     "S11b_architectures", "S11c_deriv_classical_dec", "S11d_deriv_vade_contrast",
     "S12a_datasets", "S12_setup", "S12b_metrics_rules",
@@ -602,7 +604,7 @@ class Deck:
 
 
 # =============================================================================== slides
-SECTION = {"concept": "概念与方法", "intro": "研究问题", "stat": "统计基础", "method": "模型架构",
+SECTION = {"concept": "概念与方法", "intro": "研究问题", "basics": "前置基石", "method": "模型架构",
            "deriv": "原始数学推导", "design": "数据与实验设计", "exp": "实验结果对比",
            "end": "结论与选型", "app": "附录"}
 
@@ -655,7 +657,7 @@ def s02_question(d: Deck):
         d.text(s, x, y0 + 1.95, col_w, 1.25, how, size=14.5, color=S.BODY, line=1.45)
         d.text(s, x, y0 + 3.25, col_w, 0.65, [[("怎么验：", {"color": S.SECONDARY}), (design, {"bold": True})]],
                size=13, color=S.INK, line=1.3)
-    steps = ["1 概念与方法", "2 动机与架构", "3 推导与实验", "4 结果对比", "5 结论选型"]
+    steps = ["1 概念与方法", "2 基石与架构", "3 推导与实验", "4 结果对比", "5 结论选型"]
     y = 6.42
     for i, step in enumerate(steps):
         x = MX + i * 2.48
@@ -667,17 +669,18 @@ def s02_question(d: Deck):
 
 def s04_pixel_distance(d: Deck):
     f = d.facts
-    s = d.slide("S04_pixel_distance", SECTION["stat"], "K-means 在像素空间里量错了距离",
-                source=f"Fashion-MNIST 训练集，像素归一化到 [0, 1]；随机抽取 {f.get('pix_n_shirts', 1000):,} 张 T 恤统计")
-    d.text(s, MX, 1.72, 5.0, 0.3, "K-means 的目标函数", size=13, color=S.SECONDARY)
+    s = d.slide("S04_pixel_distance", SECTION["concept"], "直觉实证：为什么不能直接按原始像素聚类？",
+                source=f"Fashion-MNIST 训练集，像素归一化到 [0, 1]；随机抽取 {f.get('pix_n_shirts', 1000):,} 张 T 恤实测统计")
+    d.text(s, MX, 1.72, 5.0, 0.3, "最经典做法：K-means 目标函数", size=13, color=S.SECONDARY)
     d.equation(s, "kmeans", MX, 2.06, scale=0.88)
     d.text(s, MX, 3.04, 5.1, 0.35,
            "$x_i$：第 $i$ 张图（784 个像素值）　$\\mu_k$：第 $k$ 组中心",
            size=12.5, color=S.SECONDARY)
-    d.text(s, MX, 3.56, 4.95, 1.9,
-           "把每张图分给最近的中心。它默认：**欧氏距离近 = 同一类。**\n"
-           "但图像拉成 784 维像素向量后，这个距离主要量的是物体位置、亮度和背景，而不是“这是什么”。",
-           size=15.5, color=S.BODY, line=1.48, after=10)
+    d.text(s, MX, 3.56, 4.95, 2.35,
+           "K-means 把每张图分给最近的中心，隐含前提是：**欧氏距离近 = 同一类。**\n"
+           "但图像拉成 784 维像素向量后，这个距离主要量的是物体位置、亮度和背景，而不是“这是什么”。\n"
+           "因此必须先用神经网络学出新坐标——下一页看学界发展出哪些路线。",
+           size=15.0, color=S.BODY, line=1.45, after=8)
     # image triplet
     x0, y0, side = 6.15, 1.78, 1.72
     names = [("pixel_anchor", "原图：T 恤 $A$"), ("pixel_moved", f"同件右移 {f.get('pix_shift', 4)} 像素"),
@@ -708,7 +711,7 @@ def s04_pixel_distance(d: Deck):
 
 def s05_core_idea(d: Deck):
     s = d.slide("S05_core_idea", SECTION["concept"], "深度聚类是什么？先学语义表示，再做无标签分组",
-                lede="面对没有标签的高维图像，深度聚类用神经网络先学出一套“让距离反映语义”的特征坐标 $z$，再完成聚类。")
+                lede="图像聚类是在不给任何标签时把相似图像自动分堆；深度聚类先用神经网络学出语义坐标 $z$，再完成分组。")
     y, h = 1.92, 1.18
     xs = [MX, 3.25, 5.85, 8.45, 10.85]
     labels = [("图像 $x$", "784 / 3072 维像素"), ("编码器 $f_\\theta$", "自动“看懂”图的网络"),
@@ -722,8 +725,8 @@ def s05_core_idea(d: Deck):
     d.equation(s, "pipeline", W / 2, 3.28, scale=0.86, align="c")
     d.rect(s, MX, 3.96, CW, 0.50, fill=S.PANEL, radius=0.14)
     d.text(s, MX + 0.25, 3.96, CW - 0.5, 0.50,
-           [[("为什么不直接用传统聚类？", {"bold": True, "color": S.DEEP}),
-             ("原始像素距离量的是位置和亮度而非语义（第 7 页实证）；编码器先把同类图拉近，聚类才有效。", {})]],
+           [[("为什么不直接按像素聚类？", {"bold": True, "color": S.DEEP}),
+             ("原始像素距离量的是位置和亮度而非语义（下一页用真实 T 恤实证）；先压缩成语义坐标，分组才有效。", {})]],
            size=13.5, color=S.BODY, align="c", anchor="m")
     qy = 4.74
     qs = [("没有标签，编码器靠什么信号训练？", "还原原图（重构） · 用高把握预测教自己 · 同图两张变形照对比 · 直接借用大模型"),
@@ -733,7 +736,7 @@ def s05_core_idea(d: Deck):
         d.text(s, x, qy, 0.5, 0.5, "①②"[i], size=24, bold=True, color=S.DEEP)
         d.text(s, x + 0.55, qy + 0.02, 5.3, 0.45, q, size=17.5, bold=True, color=S.INK)
         d.text(s, x + 0.55, qy + 0.54, 5.3, 0.9, a, size=14, color=S.SECONDARY, line=1.4)
-    d.text(s, MX, 6.38, CW, 0.4, "后面所有深度聚类方法，本质上都是对这两个问题的不同回答——下一页看全景谱系。", size=14.5, color=S.BODY)
+    d.text(s, MX, 6.38, CW, 0.4, "后面所有深度聚类方法，本质上都是对这两个问题的不同回答——先看下一页的像素距离实证。", size=14.5, color=S.BODY)
 
 
 def _mini_node(d, s, x, y, w, h, label, fill, color=S.INK, size=12.5):
@@ -809,7 +812,7 @@ def s06b_why_methods(d: Deck):
     s = d.slide("S06b_why_methods", SECTION["concept"],
                 "为什么选这 5 大类 11 种方法？覆盖完整谱系且严格控制变量",
                 lede="不盲目堆砌新模型，而是以最小完备集合回答核心问题：同骨架拆机制、跨范式比上限、明边界保公平。",
-                source="详细分类与取舍说明见 docs/taxonomy.md 与 docs/experiment_protocol.md；迭代式与多模态大模型归文献综述。")
+                source="入围的 11 种方法全部在同一套单卡硬件与统一评估协议下跑完对照；需大集群或多模态管线的迭代式与大模型方向归文献综述。")
 
     # Top row: 4 selection rationale cards
     reasons = [
@@ -868,7 +871,7 @@ def s06c_method_traits(d: Deck):
     s = d.slide("S06c_method_traits", SECTION["concept"],
                 "11 种入围方法各有什么特点？机制、优势与短板一览",
                 lede="先看清每种方法的“长板”与“暗礁”，后续基准、加噪、小样本与消融实验的胜负规律就能提前预判。",
-                source="表中标注的实现口径（GMM 标准化对角协方差、VaDE 每图 SSE、SimCLR/CC 128 维小 CNN）与实验严格一致。")
+                source="注：$\\mathrm{SSE}$ 指每张图所有像素的平方重构误差之和；表中口径（GMM 标准化对角协方差、VaDE 每图 $\\mathrm{SSE}$、对比学习小 CNN）与实测一致。")
 
     rows = [
         ["家族", "方法", "核心做法（一句话）", "突出特点 / 优势", "主要短板 / 实现边界"],
@@ -899,6 +902,90 @@ def s06c_method_traits(d: Deck):
         d.rect(s, MX, y_top, 0.08, h_grp, fill=color)
 
 
+def s06d_basics_ae_classic(d: Deck):
+    s = d.slide("S06d_basics_ae_classic", SECTION["basics"],
+                "前置基石：经典基线与自编码器（AE）是怎么工作的？",
+                lede="看懂后面所有深度模型前，只需先掌握两块地基：经典统计如何分组，以及自编码器如何不靠标签把图像“先压扁再还原”。",
+                source="所有深度聚类本质上都在“先用神经网络学出语义坐标 $z$”与“借用经典思想划分组”之间做组合。")
+
+    # Left column: 3 classical baselines (x=0.65, w=5.45)
+    lx, lw = MX, 5.45
+    d.text(s, lx, 1.72, lw, 0.28, "一、三种经典统计基线（直接作用于像素或线性投影）",
+           size=12.0, bold=True, color=S.CLASSICAL_DARK)
+    classics = [
+        ("1. K-means（$K$ 均值聚类）",
+         "步骤：随机选 $K$ 个中心 → 每张图归给最近中心 → 用组内均值更新中心 → 迭代收敛。",
+         "特点：极快、天然抗随机噪点；但只认直线欧氏距离，默认每类形状相似且边界呈球形。"),
+        ("2. PCA + K-means（主成分线性降维 + 聚类）",
+         "步骤：找出方差最大的 10 条正交轴，把 784 维压成 10 维再跑 K-means。",
+         "特点：自动滤掉冗余背景与弱噪点，是极快的强工程基线；但仍是线性投影，拉不开弯曲流形。"),
+        ("3. GMM（高斯混合模型 + EM 迭代算法）",
+         "步骤：把数据看成 $K$ 团正态概率云（权重 $\\pi_k$、均值 $\\mu_k$、方差 $\\sigma_k^2$），E 步算软归属 $\\gamma_{ik}$，M 步更新参数。",
+         "特点：能输出每张图属于各类的软概率；但在高维像素上边缘零方差遇噪会急剧放大并导致塌缩。"),
+    ]
+    cy0, ch, cgap = 2.04, 1.46, 0.15
+    for i, (head, step, trait) in enumerate(classics):
+        y = cy0 + i * (ch + cgap)
+        d.rect(s, lx, y, lw, ch, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+        d.rect(s, lx, y, 0.09, ch, fill=S.CLASSICAL_DARK)
+        d.text(s, lx + 0.22, y + 0.10, lw - 0.34, 0.28, head, size=12.2, bold=True, color=S.INK)
+        d.text(s, lx + 0.22, y + 0.42, lw - 0.34, 0.48, step, size=10.3, color=S.BODY, line=1.22)
+        d.text(s, lx + 0.22, y + 0.92, lw - 0.34, 0.48, trait, size=10.0, color=S.SECONDARY, line=1.22)
+
+    # Right column: Autoencoder hourglass diagram + 3 neural building blocks (x=6.38, w=6.30)
+    rx, rw = 6.38, CW - (6.38 - MX)
+    d.text(s, rx, 1.72, rw, 0.28, "二、自编码器（AE）：不靠标签学语义特征的核心引擎",
+           size=12.0, bold=True, color=S.DEEP)
+    d.rect(s, rx, 2.04, rw, 2.98, fill=S.SURFACE, line=S.DEEP, radius=0.05, line_w=1.0)
+    # Hourglass vector diagram inside top-right card
+    by_mid = 2.92
+    d.box(s, rx + 0.18, by_mid - 0.56, 0.94, 1.12, "原图 $x$", fill=S.PANEL, color=S.INK, size=11.5,
+          sub="784 维\n像素", sub_size=9.0, line=S.HAIRLINE)
+    d.arrow(s, rx + 1.14, by_mid, rx + 1.30, by_mid, color=S.DEEP, width=1.5)
+    d.box(s, rx + 1.32, by_mid - 0.44, 1.18, 0.88, "编码器 $f_\\theta$", fill="#EEF5FD", color=S.DEEP, size=11.0,
+          sub="784→500→\n2000 压缩", sub_size=8.8, line=S.DEEP)
+    d.arrow(s, rx + 2.52, by_mid, rx + 2.68, by_mid, color=S.DEEP, width=1.5)
+    d.box(s, rx + 2.70, by_mid - 0.30, 0.88, 0.60, "特征 $z$", fill="#DCEBFA", color=S.INK, size=11.5,
+          sub="仅 10 维", sub_size=8.8, line=S.DEEP, line_w=1.6)
+    d.arrow(s, rx + 3.60, by_mid, rx + 3.76, by_mid, color=S.DEEP, width=1.5)
+    d.box(s, rx + 3.78, by_mid - 0.44, 1.18, 0.88, "解码器 $g_\\varphi$", fill="#EEF5FD", color=S.DEEP, size=11.0,
+          sub="10→2000→\n784 还原", sub_size=8.8, line=S.DEEP)
+    d.arrow(s, rx + 4.98, by_mid, rx + 5.14, by_mid, color=S.DEEP, width=1.5)
+    d.box(s, rx + 5.16, by_mid - 0.56, 0.96, 1.12, "还原图 $\\hat{x}$", fill=S.PANEL, color=S.INK, size=11.5,
+          sub="784 维\n像素", sub_size=9.0, line=S.DEEP)
+    # Bottom reconstruction comparison U-connector + SSE pill
+    x_orig, x_rec, y_loop = rx + 0.65, rx + 5.64, 3.82
+    d.line(s, x_orig, by_mid + 0.58, x_orig, y_loop, color=S.DEEP, width=1.25, dash=True)
+    d.line(s, x_rec, by_mid + 0.58, x_rec, y_loop, color=S.DEEP, width=1.25, dash=True)
+    d.line(s, x_orig, y_loop, x_rec, y_loop, color=S.DEEP, width=1.25, dash=True)
+    d.box(s, rx + 1.48, y_loop - 0.17, 3.34, 0.34,
+          "最小化重构误差 $\\mathrm{SSE} = \\sum (x - \\hat{x})^2$",
+          fill=S.DEEP, color="#FFFFFF", size=10.2, bold=True, radius=0.45)
+    d.text(s, rx + 0.20, 4.10, rw - 0.40, 0.84,
+           [[("为什么能学出语义？", {"bold": True, "color": S.INK}),
+             ("中间“瓶颈”只有 10 个数，迫使网络扔掉无关噪点，只保留最关键形状（如领口、袖长）来画回原图。", {})],
+            [("如何衔接后文？", {"bold": True, "color": S.DEEP}),
+             ("在 $z$ 上直接跑 K-means 即 AE+K-means；后续 DEC、IDEC、VaDE 均以这套自编码器为共同起点。", {})]],
+           size=10.3, color=S.BODY, line=1.25, after=3)
+
+    # Bottom right card: 3 neural building blocks (y=5.18, h=1.54 -> ends at 6.72 matching left!)
+    d.rect(s, rx, 5.18, rw, 1.54, fill=S.PANEL, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+    d.text(s, rx + 0.20, 5.26, rw - 0.40, 0.28, "三、后文反复出现的三种神经网络“看图部件”速览",
+           size=11.5, bold=True, color=S.INK)
+    blocks = [
+        (S.DEEP, "MLP（全连接网络）", "把灰度图拉成 784 维向量逐层非线性变换；用于 MNIST / Fashion 的自编码器与 VaDE。"),
+        (S.CONTRASTIVE, "CNN（卷积网络）", "用 $3\\times 3$ 小窗口滑过整张图提取边缘与局部纹理；用于彩色 CIFAR-10 及对比学习。"),
+        (S.PRETRAINED, "ViT（视觉 Transformer）", "把图像切成小方块再做全局互相关注；用于外部预训练大模型 DINOv2 与 CLIP。"),
+    ]
+    bw, bgap = (rw - 0.40 - 0.22) / 3, 0.11
+    for i, (accent, btitle, bdesc) in enumerate(blocks):
+        bx = rx + 0.20 + i * (bw + bgap)
+        d.rect(s, bx, 5.58, bw, 1.02, fill=S.SURFACE, line=S.HAIRLINE, radius=0.06, line_w=0.8)
+        d.rect(s, bx, 5.58, bw, 0.06, fill=accent)
+        d.text(s, bx + 0.10, 5.69, bw - 0.20, 0.24, btitle, size=10.0, bold=True, color=accent)
+        d.text(s, bx + 0.10, 5.95, bw - 0.20, 0.60, bdesc, size=8.8, color=S.BODY, line=1.20)
+
+
 def _flow_row(d, s, items, y, h=0.78, x0=None, gap=0.42, size=14):
     """items: list of (label, sub, fill, width)."""
     x = x0 if x0 is not None else MX
@@ -915,23 +1002,24 @@ def _flow_row(d, s, items, y, h=0.78, x0=None, gap=0.42, size=14):
 def s07_dec(d: Deck):
     s = d.slide("S07_dec", SECTION["method"], "DEC：用自己最有把握的预测训练自己",
                 source="Xie, Girshick & Farhadi, Unsupervised Deep Embedding for Clustering Analysis, ICML 2016")
-    steps = [("① 算归属概率", "Student-$t$ 核：图特征 $z$ 离簇中心 $\\mu$ 越近，归属概率 $q$ 越高", "dec_q"),
-             ("② 造锐化目标", "把 $q$ 平方放大把握；除簇大小 $f$ 防止大簇吞掉小簇", "dec_p"),
-             ("③ 自己教自己", "最小化 $\\mathrm{KL}(P \\| Q)$，逼当前预测 $Q$ 向更笃定的 $P$ 靠拢", "dec_loss")]
+    steps = [("① 算归属概率", "重尾 Student-$t$ 打分：$z$ 离中心 $\\mu$ 越近，概率 $q$ 越高", "dec_q"),
+             ("② 造锐化目标", "把 $q$ 平方放大把握；除簇大小 $f$ 防止大簇吞小簇", "dec_p"),
+             ("③ 自己教自己", "最小化分布差距 $\\mathrm{KL}(P \\| Q)$（0 为完全一致），逼 $Q$ 靠向 $P$", "dec_loss")]
     y = 1.62
     for title, desc, eq in steps:
         d.text(s, MX, y, 1.75, 0.36, title, size=16, bold=True, color=S.INK)
-        d.text(s, MX + 1.80, y + 0.02, 5.25, 0.36, desc, size=13.5, color=S.SECONDARY)
+        d.text(s, MX + 1.80, y + 0.03, 5.25, 0.36, desc, size=12.6, color=S.SECONDARY)
         _, eh = d.equation(s, eq, MX + 1.80, y + 0.42, scale=0.70)
         y += 0.42 + eh + 0.24
     # Concrete intuitive numeric illustration of squaring/sharpening
-    d.rect(s, MX, 5.42, 7.05, 1.32, fill=S.PANEL, radius=0.08)
-    d.text(s, MX + 0.22, 5.54, 6.65, 0.32, "直觉小例子：为什么“平方”有效？（数学示意，设两簇等大）",
-           size=13, bold=True, color=S.DEEP)
-    d.text(s, MX + 0.22, 5.90, 6.65, 0.78,
+    d.rect(s, MX, 5.38, 7.05, 1.40, fill=S.PANEL, radius=0.08)
+    d.text(s, MX + 0.22, 5.48, 6.65, 0.30, "直觉小例子：为什么“平方”有效？（数学示意，设两簇等大）",
+           size=12.8, bold=True, color=S.DEEP)
+    d.text(s, MX + 0.22, 5.82, 6.65, 0.90,
            "原归属概率 $q = [0.70, 0.30]$  →  平方再归一得目标 $p = [0.84, 0.16]$\n"
-           "本来较像第 1 类，就被推得更笃定——像“强者愈强”，把松散的簇往中心压紧。",
-           size=12.5, color=S.BODY, line=1.42)
+           "本来较像第 1 类，就被推得更笃定——像“强者愈强”，把松散的簇往中心压紧。\n"
+           "（选用重尾 Student-$t$ 而非高斯核，是因为它对远处离群点衰减更柔和、不易被拉偏。）",
+           size=11.8, color=S.BODY, line=1.34)
     # Right: real two-stage DEC neural network architecture
     d.text(s, 7.92, 1.48, 4.76, 0.28, "DEC 网络架构（阶段① AE 预训练 → 阶段② 弃解码器自训练）",
            size=11.5, bold=True, color=S.DEEP)
@@ -984,8 +1072,8 @@ def s08_idec(d: Deck):
            size=15, color=S.BODY, line=1.5, after=10)
     d.rect(s, MX, 4.78, 5.55, 1.32, fill=S.PANEL, radius=0.08)
     d.text(s, MX + 0.20, 4.86, 5.15, 1.16,
-           "实现口径说明：本项目的 $\\lambda$ 乘在每张图的平方重构误差（对像素求和）上；原论文把 $\\gamma$ 乘在聚类项上、重构误差按像素取平均，两者换算为 $\\lambda = 1 / (\\gamma D)$，$D$ 为像素数。",
-           size=11.8, color=S.SECONDARY, line=1.42, anchor="m")
+           "权重换算说明：本文的 $\\lambda$ 乘在每张图所有像素的平方误差和（$\\mathrm{SSE}$）上；原论文把 $\\gamma$ 乘在聚类项上、重构误差按像素取平均（$\\mathrm{MSE} = \\mathrm{SSE}/D$），两者严格等价换算为 $\\lambda = 1 / (\\gamma D)$，$D$ 为像素维数。",
+           size=11.4, color=S.SECONDARY, line=1.38, anchor="m")
     # Right: real hourglass dual-branch architecture
     x0 = 6.42
     d.text(s, x0, 1.52, 6.26, 0.28, "IDEC 对称自编码器 + 双分支联合优化架构", size=12, bold=True, color=S.DEEP)
@@ -1083,14 +1171,14 @@ def s09_vade(d: Deck):
            size=11.5, color=S.SECONDARY, line=1.35)
     # comparison on the right
     x0 = 7.62
-    rows = [("与 K-means 相比", "每个簇有自己的方差和先验比例 $\\pi$，是一团“概率云”，而不只是一个孤立中心点。"),
-            ("与像素空间 GMM 相比", "先降到 10 维再建模，避开 784 维像素协方差难以估计的难题。"),
-            ("与统计教材的联系", "第 3 章多元正态 + 第 8 章潜变量模型，用神经网络把两者连起来。")]
+    rows = [("与 K-means 相比", "每个簇拥有各自的方差和先验比例 $\\pi_c$，是一团“概率云”，而不只是一个孤立中心点；还能直接抽样画出新图。"),
+            ("与像素空间 GMM 相比", "先用神经网络降到 10 维再拟合高斯混合，彻底避开 784 维原始像素协方差矩阵难以估计的难题。"),
+            ("为什么需要重参数 $z = \\mu + \\sigma \\odot \\varepsilon$？", "直接随机抽样没法对参数求导；把随机性剥离成外部标准噪声 $\\varepsilon \\sim \\mathcal{N}(0, I)$ 后，整张网络就能端到端反向传播训练。")]
     for i, (head, body) in enumerate(rows):
-        y0 = 1.82 + i * 1.52
+        y0 = 1.82 + i * 1.54
         d.rule(s, x0, y0, 5.06, color=S.GENERATIVE if i == 0 else S.HAIRLINE, width=2 if i == 0 else 1)
-        d.text(s, x0, y0 + 0.15, 5.06, 0.38, head, size=16, bold=True, color=S.INK)
-        d.text(s, x0, y0 + 0.58, 5.06, 0.88, body, size=14.5, color=S.BODY, line=1.42)
+        d.text(s, x0, y0 + 0.14, 5.06, 0.36, head, size=15.0, bold=True, color=S.INK)
+        d.text(s, x0, y0 + 0.56, 5.06, 0.94, body, size=13.6, color=S.BODY, line=1.38)
 
 
 def s10_contrastive(d: Deck):
@@ -1135,24 +1223,32 @@ def s10_contrastive(d: Deck):
     d.box(s, hx, 3.20, hw, 1.12, "簇头（列对比 · 仅 CC）", fill=S.PANEL, color=S.INK, size=11,
           sub="Linear: $128 \\to K(10)$ + Softmax\n列对比 ($\\tau=1.0$)：同簇两视图一致", sub_size=9.2,
           line=S.CONTRASTIVE, dash=True)
-    # NT-Xent formula + plain intuition below
-    d.equation(s, "nt_xent", x0 + 0.05, 4.98, scale=0.80)
-    d.text(s, x0 + 4.10, 5.02, 4.50, 1.05,
-           [[("NT-Xent 直觉：", {"bold": True, "color": S.INK}),
-             ("分子为同图两视图相似度（拉大），分母为与其他所有图的相似度（压小）。", {})]],
-           size=13, color=S.SECONDARY, line=1.42)
+    # NT-Xent formula + temperature & row/col contrast intuition below
+    d.equation(s, "nt_xent", x0 + 0.05, 4.52, scale=0.76)
+    d.text(s, x0 + 3.92, 4.54, 4.74, 0.90,
+           [[("NT-Xent 与温度 $\\tau$：", {"bold": True, "color": S.INK}),
+             ("分子拉大同图两视图的余弦相似度，分母压小它与其余所有图的相似度；温度 $\\tau$ 越小，对易混淆负样本的惩罚越尖锐。", {})]],
+           size=11.6, color=S.SECONDARY, line=1.34)
+    d.rect(s, x0, 5.56, 8.66, 1.16, fill="#E8F6F1", line=S.CONTRASTIVE, radius=0.06, line_w=0.9)
+    d.text(s, x0 + 0.18, 5.63, 8.32, 1.02,
+           [[("什么是“行对比”与“列对比”？（把一批 $N$ 张图的簇预测排成 $N \\times K$ 概率矩阵）", {"bold": True, "color": S.CONTRASTIVE})],
+            ["• ", ("行对比（每行 = 1 张图）：", {"bold": True, "color": S.INK}),
+             "同一张图的两份变形照落在相近位置，拉近同图特征、推远异图特征。"],
+            ["• ", ("列对比（每列 = 1 个簇的成员分布）：", {"bold": True, "color": S.INK}),
+             "同一簇在两份视图里应圈出同一批图，让不同簇列彼此正交不混叠。"]],
+           size=10.6, color=S.BODY, line=1.26, after=2)
     xr = 9.55
-    rows = [("SimCLR + K-means", S.CONTRASTIVE, "多阶段：只用实例头学特征 $h$，最后离线做 K-means。"),
-            ("CC（对比聚类）", S.CONTRASTIVE, "联合优化：双头协同训练特征与聚类，直接输出簇分配。")]
+    rows = [("SimCLR + K-means", S.CONTRASTIVE, "多阶段：只用实例头学特征 $h$，训练完再离线跑 K-means。"),
+            ("CC（对比聚类）", S.CONTRASTIVE, "联合优化：行对比 + 列对比双头协同训练，直接输出簇分配。")]
     for i, (name, color, body) in enumerate(rows):
         y = 1.85 + i * 1.54
         d.dot(s, xr, y + 0.10, color, d=0.16)
         d.text(s, xr + 0.28, y, 2.9, 0.38, name, size=15.5, bold=True, color=S.INK)
         d.text(s, xr + 0.28, y + 0.44, 2.9, 0.96, body, size=13.5, color=S.BODY, line=1.38)
-    d.rect(s, xr, 5.00, 3.13, 1.50, fill=S.PANEL, radius=0.06)
-    d.text(s, xr + 0.18, 5.08, 2.78, 1.34,
-           "算力限制：两者均用 128 维小 CNN 训 100 轮（非 ResNet）；CC 缺簇熵 $-H(Y)$，对比路线被低估。",
-           size=11.8, color=S.SECONDARY, line=1.4, anchor="m")
+    d.rect(s, xr, 5.14, 3.13, 1.58, fill=S.PANEL, radius=0.06)
+    d.text(s, xr + 0.18, 5.20, 2.78, 1.44,
+           "实验边界：两者均用 128 维小 CNN 训 100 轮（非原论文 ResNet）；CC 未加簇熵正则 $-H(Y)$，故后文对比路线处于课程小预算下限。",
+           size=11.4, color=S.SECONDARY, line=1.38, anchor="m")
 
 
 def s11_pretrained(d: Deck):
@@ -1165,7 +1261,7 @@ def s11_pretrained(d: Deck):
     # Frozen ViT backbone container
     bx = MX + 2.30
     d.rect(s, bx, 1.56, 3.44, 1.80, fill="#FDF0EA", line=S.PRETRAINED, radius=0.07, line_w=1.4, dash=True)
-    d.text(s, bx + 0.10, 1.63, 3.24, 0.26, "冻结预训练骨干（参数锁死不重训）", size=11, bold=True,
+    d.text(s, bx + 0.10, 1.63, 3.24, 0.26, "冻结预训练 ViT 骨干（切块看全局 · 锁死参数）", size=10.5, bold=True,
            color=S.PRETRAINED, align="c")
     d.box(s, bx + 0.14, 1.98, 3.16, 0.58, "DINOv2 ViT-S/14  →  384 维", fill=S.SURFACE, color=S.INK, size=11.5,
           sub="LVD-142M 无标签自然图自监督", sub_size=9.2, line=S.PRETRAINED)
@@ -1175,7 +1271,7 @@ def s11_pretrained(d: Deck):
     # L2 normalization
     nx = bx + 3.72
     d.box(s, nx, 1.94, 1.48, 1.04, "$L_2$ 归一化", fill=S.PANEL, color=S.INK, size=12.5,
-          sub="单位球面特征\n384 / 512 维", sub_size=9.5, line=S.PRETRAINED)
+          sub="缩到单位球面\n只比方向夹角", sub_size=9.5, line=S.PRETRAINED)
     # Fork to 3 parallel downstream clusterers (matching E04)
     cx = nx + 1.82
     cw_c = W - MX - cx
@@ -1195,7 +1291,7 @@ def s11_pretrained(d: Deck):
     # 4 literature & method cards below
     cards = [("DINOv2", "纯视觉自监督", "1.42 亿无标签图自监督训练，纯视觉学物体语义。"),
              ("CLIP", "图文对比对齐", "4 亿对图文配对训练，让视觉特征与自然语言对齐。"),
-             ("TAC", "外部名词引导", "ICML 2024：引入 WordNet 名词语义，辅助图像聚类。"),
+             ("TAC", "外部名词引导", "ICML 2024：引入 WordNet 词典名词语义，辅助图像聚类。"),
              ("VLM4Cluster", "2026 预印本基准", "在 20 个数据集上系统比较 17 种方法的效果、鲁棒性与成本。")]
     cw, gap = 2.85, 0.21
     d.text(s, MX, 3.60, 4.0, 0.26, "本项目实验中使用（冻结提特征）", size=11, bold=True, color=S.PRETRAINED)
@@ -1216,7 +1312,7 @@ def s11_pretrained(d: Deck):
 def s11b_architectures(d: Deck):
     f = d.facts
     s = d.slide("S11b_architectures", SECTION["method"], "各模型网络架构总览：从像素统计到预训练骨干",
-                source="参数量为 Fashion-MNIST（MLP 784 维）与 CIFAR-10（CNN $3\\times 32^2$）实测均值，读取自 results/tables/e01_summary.csv。")
+                source="参数量为 Fashion-MNIST（全连接网络，784 维输入）与 CIFAR-10（卷积网络，$3\\times 32^2$ 输入）的实测均值。")
     # Column headers
     cols = [
         (MX, 1.92, "家族与方法"),
@@ -1289,8 +1385,8 @@ def s11b_architectures(d: Deck):
 def s11c_deriv_classical_dec(d: Deck):
     s = d.slide("S11c_deriv_classical_dec", SECTION["deriv"],
                 "原始数学推导（一）：经典统计基础与 DEC / IDEC 梯度",
-                lede="从损失与似然出发直接导出四条关键结论：K-means 抗噪、像素 GMM 塌缩、DEC 梯度拉紧与 IDEC 权重换算。",
-                source="完整逐步证明见 docs/mathematical_foundations.md §1–§4；DEC 梯度为 Xie et al. (2016) Eq. (4)–(5)。")
+                lede="直接从损失与似然展开，一步步导出四条核心结论——后面几乎所有加噪与消融现象都能提前从公式里看出来。",
+                source="五条推导均由目标函数直接展开得出（DEC 精确梯度见 Xie et al., ICML 2016 Eq. 4–5），无需另查论文附录。")
 
     def card(x, y, w, h, accent, title):
         d.rect(s, x, y, w, h, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
@@ -1304,22 +1400,22 @@ def s11c_deriv_classical_dec(d: Deck):
     card(lx, 1.74, lw, 1.56, S.CLASSICAL_DARK, "1. K-means：各向同性高斯噪声为何不偏转簇中心？")
     d.equation(s, "kmeans_noise", lx + 0.22, 2.12, scale=0.86, max_w=lw - 0.42)
     d.text(s, lx + 0.22, 2.58, lw - 0.38, 0.66,
-           "每个簇到加噪样本的期望平方距离只平移同一常数 $D\\sigma^2$；最近中心排序不变，故 K-means 天然耐受测试加性噪声。",
-           size=10.5, color=S.BODY, line=1.28)
+           "把平方展开：交叉项因噪声均值为 $0$ 抵消，只剩与簇号 $k$ 无关的常数 $D\\sigma^2$；各簇距离排序不变，故 K-means 天然抗噪。",
+           size=10.3, color=S.BODY, line=1.26)
 
     # Left 2: PCA linear reconstruction equivalence
     card(lx, 3.42, lw, 1.62, S.CLASSICAL_DARK, "2. PCA：最大方差投影 $\\iff$ 最小 $L_2$ 线性重构")
     d.equation(s, "pca_equiv", lx + 0.22, 3.78, scale=0.84, max_w=lw - 0.42)
-    d.text(s, lx + 0.22, 4.44, lw - 0.38, 0.54,
-           "Eckart–Young 定理表明无非线性激活的自编码器与 PCA 同解；深度聚类的本质突破来自非线性编码器 $\\varphi_\\theta$。",
-           size=10.5, color=S.BODY, line=1.26)
+    d.text(s, lx + 0.22, 4.44, lw - 0.38, 0.56,
+           "展开重构平方并结合奇异值分解（Eckart–Young 定理）：无非线性激活的自编码器与 PCA 同解；深度聚类的突破来自非线性编码器 $\\varphi_\\theta$。",
+           size=10.2, color=S.BODY, line=1.24)
 
     # Left 3: GMM EM & diagonal variance collapse under noise
     card(lx, 5.16, lw, 1.68, S.CLASSICAL_DARK, "3. GMM EM 与像素对角协方差的噪声塌缩机理")
     d.equation(s, "gmm_em", lx + 0.22, 5.52, scale=0.78, max_w=lw - 0.60)
-    d.text(s, lx + 0.22, 6.20, lw - 0.38, 0.58,
-           "对标准化像素拟合对角 GMM 时，图像边缘近常数像素方差 $\\sigma_{kd}^2$ 极小；测试加噪令 $(x-\\mu)^2/\\sigma^2$ 爆炸，样本全部塌入极少数簇。",
-           size=10.5, color=S.BODY, line=1.26)
+    d.text(s, lx + 0.22, 6.20, lw - 0.38, 0.60,
+           "EM 交替算后验归属 $\\gamma_{ik}$ 并更新中心；但 784 维黑边像素训练方差 $\\sigma_{kd}^2$ 极小，加噪后 $(x-\\mu)^2/\\sigma^2$ 爆炸，样本全塌入 1 簇。",
+           size=10.2, color=S.BODY, line=1.24)
 
     # Right 1: DEC exact gradient (Xie et al. Eq. 4-5)
     card(rx, 1.74, rw, 2.66, S.DEEP, "4. DEC：$\\mathrm{KL}(P \\| Q)$ 对嵌入 $z_i$ 与中心 $\\mu_j$ 的精确梯度")
@@ -1328,7 +1424,7 @@ def s11c_deriv_classical_dec(d: Deck):
            [["• ", ("推导：固定目标分布 $P$，对 Student-$t$ ($\\alpha=1$) 与 $\\mathrm{KL}$ 链式求导", {"bold": True}),
              "，得力系数 $(p_{ij} - q_{ij})(1 + \\|z_i - \\mu_j\\|_2^2)^{-1}$。"],
             ["• ", ("物理含义：", {"bold": True}),
-             "高置信样本 $p_{ij} > q_{ij}$ 把 $z_i$ 拉向 $\\mu_j$；远点因分母放大被自动抑权、实现鲁棒自训练。"],
+             "高置信样本 $p_{ij} > q_{ij}$ 把 $z_i$ 拉向 $\\mu_j$；远点因分母放大被自动抑权，避免离群图拉偏中心。"],
             ["• ", ("退化隐患：", {"bold": True}),
              "脱离重构约束后编码器可能压塌不同类，故强依赖 AE 预训练与早停。"]],
            size=10.4, color=S.BODY, line=1.22, after=3)
@@ -1337,18 +1433,18 @@ def s11c_deriv_classical_dec(d: Deck):
     card(rx, 4.52, rw, 2.32, S.DEEP_DARK, "5. IDEC：保留重构正则的等价权重换算证明")
     d.equation(s, "idec_equiv", rx + 0.22, 4.88, scale=0.84, max_w=rw - 0.42)
     d.text(s, rx + 0.22, 5.72, rw - 0.38, 1.04,
-           [["• 原论文 Guo et al. 写作 $L_{\\mathrm{MSE}} + \\gamma L_{\\mathrm{KL}}$，两侧同除 $\\gamma$ 即化为本仓库的 $L_{\\mathrm{KL}} + \\lambda L_{\\mathrm{SSE}}$，",
+           [["• 原论文写作均方 $L_{\\mathrm{MSE}} + \\gamma L_{\\mathrm{KL}}$；因 $L_{\\mathrm{MSE}} = L_{\\mathrm{SSE}}/D$，同除 $\\gamma$ 得 $L_{\\mathrm{KL}} + \\lambda L_{\\mathrm{SSE}}$，",
              ("严格满足 $\\lambda = 1 / (\\gamma D)$", {"bold": True, "color": S.DEEP_DARK}), "。"],
             ["• ", ("尺度解释：", {"bold": True}),
              "Fashion-MNIST 像素维 $D = 784$，原文默认 $\\gamma = 0.1$ 对应 $\\lambda \\approx 0.013$；若 $\\lambda \\ge 1$ 则重构主导，压低聚类增益。"]],
-           size=10.4, color=S.BODY, line=1.24, after=3)
+           size=10.2, color=S.BODY, line=1.24, after=3)
 
 
 def s11d_deriv_vade_contrast(d: Deck):
     s = d.slide("S11d_deriv_vade_contrast", SECTION["deriv"],
                 "原始数学推导（二）：VaDE 变分下界与对比学习 / 余弦几何",
-                lede="给出 VaDE 闭式后验、InfoNCE 互信息下界与球面欧氏等价证明，并明确标出本仓库实现边界。",
-                source="完整证明见 docs/mathematical_foundations.md §5–§8；严格区分原论文公式与本仓库实现边界。")
+                lede="给出 VaDE 闭式后验、InfoNCE 互信息下界与球面欧氏等价证明，并当场标明本文实现边界。",
+                source="原论文理论与本文实测口径（VaDE 采用每图 $\\mathrm{SSE}$、CC 采用小 CNN 且缺簇熵）均在对应卡片完整写明。")
 
     def card(x, y, w, h, accent, title):
         d.rect(s, x, y, w, h, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
@@ -1361,62 +1457,62 @@ def s11d_deriv_vade_contrast(d: Deck):
     # Left 1: VaDE ELBO & closed-form optimal q*(c|x) = p(c|z)
     card(lx, 1.74, lw, 2.48, S.GENERATIVE, "1. VaDE：从 Jensen 不等式到最优簇后验 $q^*(c \\mid x)$ 闭式解")
     d.text(s, lx + 0.22, 2.10, lw - 0.38, 0.36,
-           "平均场分解 $q(z, c \\mid x) = q(z \\mid x) q(c \\mid x)$，展开对数边际似然下界 ELBO 后，唯一依赖 $q(c \\mid x)$ 的项为非负 $\\mathrm{KL}$：",
+           "用平均场假设 $q(z, c \\mid x) = q(z \\mid x) q(c \\mid x)$ 展开对数似然下界 ELBO，唯一依赖 $q(c \\mid x)$ 的项是非负 $\\mathrm{KL}$：",
            size=10.2, color=S.SECONDARY, line=1.20)
     d.equation(s, "vade_qstar", lx + 0.22, 2.50, scale=0.84, max_w=lw - 0.42)
     d.text(s, lx + 0.22, 3.24, lw - 0.38, 0.90,
            [["• 非负 $\\mathrm{KL}$ 仅在 ", ("$q^*(c \\mid x) = p(c \\mid z)$", {"bold": True, "color": S.GENERATIVE}),
-             " 时归零并使 ELBO 紧致达到极大。"],
-            ["• 因此无需分类头，直接由 GMM 先验 $(\\pi_c, \\mu_c, \\sigma_c^2)$ 与样本 $z$ 算贝叶斯软归属。"]],
+             " 时归零，ELBO 紧致达到极大。"],
+            ["• 因此无需额外分类头，直接用 GMM 先验 $(\\pi_c, \\mu_c, \\sigma_c^2)$ 按贝叶斯公式算软归属。"]],
            size=10.5, color=S.BODY, line=1.25, after=3)
 
     # Left 2: VaDE closed-form KL + SSE boundary
     card(lx, 4.34, lw, 2.50, S.GENERATIVE, "2. VaDE：对角高斯闭式 $\\mathrm{KL}$ 与重构似然边界")
     d.equation(s, "vade_kl_closed", lx + 0.22, 4.74, scale=0.85, max_w=lw - 0.42)
     d.text(s, lx + 0.22, 5.44, lw - 0.38, 1.32,
-           [["• 配合重参数 $z = \\tilde{\\mu} + \\tilde{\\sigma} \\odot \\varepsilon$，$\\mathrm{KL}$ 闭式解析、整条计算图低方差端到端可微。"],
+           [["• 配合重参数 $z = \\tilde{\\mu} + \\tilde{\\sigma} \\odot \\varepsilon$，$\\mathrm{KL}$ 有解析闭式解、整条网络低方差端到端可微。"],
             ["• ", ("实现边界（写进结论）：", {"bold": True, "color": S.GENERATIVE}),
-             "本仓库重构项采用", ("每图平方误差 $\\mathrm{SSE}$", {"bold": True}),
-             "（等价 $\\sigma_x^2 = 1/2$ 高斯似然），而非原论文 Bernoulli 交叉熵；并对 $\\mathrm{KL}$ 加 20 轮线性预热以防后验塌缩。"]],
-           size=10.5, color=S.BODY, line=1.26, after=4)
+             "本文实验重构项采用", ("每图平方误差 $\\mathrm{SSE}$", {"bold": True}),
+             "（等价 $\\sigma_x^2 = 1/2$ 高斯似然），而非原论文 Bernoulli 交叉熵；并对 $\\mathrm{KL}$ 做 20 轮线性预热防特征塌缩。"]],
+           size=10.3, color=S.BODY, line=1.25, after=4)
 
     # Right 1: SimCLR InfoNCE MI lower bound
     card(rx, 1.74, rw, 1.56, S.CONTRASTIVE, "3. SimCLR：$\\mathrm{NT\\text{-}Xent}$ 即两视图互信息 $I(v_1; v_2)$ 下界")
     d.equation(s, "infonce_mi", rx + 0.22, 2.12, scale=0.88, max_w=rw - 0.42)
     d.text(s, rx + 0.22, 2.56, rw - 0.38, 0.66,
-           "最小化 $\\mathrm{NT\\text{-}Xent}$ 等价最大化同一图像两份随机增强视图间的互信息；前提是增强能保留物体语义并打散背景伪相关。",
-           size=10.5, color=S.BODY, line=1.26)
+           "正样本对越容易从大批负例中认出，说明两份变形视图保留的共享物体信息 $I(v_1; v_2)$ 越多；前提是增强不破坏语义。",
+           size=10.4, color=S.BODY, line=1.25)
 
     # Right 2: CC row/column contrast + H(Y) implementation boundary
     card(rx, 3.42, rw, 1.72, S.CONTRASTIVE, "4. CC：实例/簇双对比与原论文簇熵项 $H(Y)$")
     d.equation(s, "cc_entropy", rx + 0.22, 3.80, scale=0.86, max_w=rw - 0.42)
-    d.text(s, rx + 0.22, 4.38, rw - 0.38, 0.70,
-           [["行对比聚拢同图特征，列对比令不同簇列正交。", ("实现边界：", {"bold": True, "color": S.CONTRASTIVE}),
-             "本仓库采用 128 维小 CNN 且", ("未加入原论文 $-H(Y)$ 熵正则", {"bold": True}),
-             "，小预算下易出现空簇、性能低于 ResNet-34 原文。"]],
-           size=10.3, color=S.BODY, line=1.24)
+    d.text(s, rx + 0.22, 4.38, rw - 0.38, 0.72,
+           [["行对比拉近同图、列对比令各簇正交；$-H(Y)$ 鼓励各簇人数均匀。", ("实现边界：", {"bold": True, "color": S.CONTRASTIVE}),
+             "本文用 128 维小 CNN 且", ("未加入 $-H(Y)$", {"bold": True}),
+             "，小预算下易现空簇、分数低于 ResNet-34 原文。"]],
+           size=10.2, color=S.BODY, line=1.24)
 
     # Right 3: L2-normalized cosine <-> Euclidean equivalence
     card(rx, 5.26, rw, 1.58, S.PRETRAINED, "5. 预训练特征：$L_2$ 归一后为何普通 K-means 即球面聚类？")
     d.equation(s, "l2_cosine", rx + 0.22, 5.66, scale=0.86, max_w=rw - 0.42)
     d.text(s, rx + 0.22, 6.08, rw - 0.38, 0.68,
-           "对冻结的 DINOv2 / CLIP 向量做 $L_2$ 归一（$\\|z\\|_2 = 1$），欧氏距离平方与余弦距离严格单调线性等价，故轻量 K-means 即可充分发挥语义几何。",
-           size=10.5, color=S.BODY, line=1.25)
+           "展开平方 $\\|z_1 - z_2\\|_2^2$，代入 $\\|z_1\\|_2 = \\|z_2\\|_2 = 1$ 即得 $2(1 - \\cos\\theta)$：欧氏距离与余弦夹角严格等价，故轻量 K-means 即够用。",
+           size=10.3, color=S.BODY, line=1.25)
 
 
 def s12a_datasets(d: Deck):
     f = d.facts
     s = d.slide("S12a_datasets", SECTION["design"],
                 "三个基准数据集构成从灰度笔画到自然图像的难度阶梯",
-                lede="均含 10 个均衡类别，固定 seed=42 分层抽样划分，系统覆盖线性可分、细粒度重叠与背景主导三种视觉难度。",
-                source="完整数据划分、预处理协议与 10 类明细见 docs/experiment_protocol.md §1。")
+                lede="均含 10 个均衡类别，固定随机种子分层抽样划分，系统覆盖线性可分、细粒度重叠与背景主导三种视觉难度。",
+                source="三个数据集均按类别等比例分层抽样划分，确保训练集与测试集各类样本数严格均衡、全流程统一复用。")
     cards = [
         ("mnist", S.CLASSICAL_DARK, "MNIST", "难度 1 · 基础校验",
          "$28 \\times 28 \\times 1$ 灰度（784 维）\n训练 20,000 / 测试 10,000\n（官方 60k 中分层抽 20k）",
          "黑底白字 · 笔画居中对比度高\n像素空间已具备一定可分性",
          "0、1、2、3、4、5、6、7、8、9（像素线性缩放至 $[0, 1]$；外部预训练分支双线性插值至 $224^2$ RGB 并做 ImageNet 标准化）。"),
         ("fashion_mnist", S.DEEP, "Fashion-MNIST", "难度 2 · 主消融与压测载体",
-         "$28 \\times 28 \\times 1$ 灰度（784 维）\n训练 20,000 / 测试 10,000\n（承载 E02 消融与 E03 敏感性）",
+         "$28 \\times 28 \\times 1$ 灰度（784 维）\n训练 20,000 / 测试 10,000\n（承载组件消融与敏感性压测）",
          f"同件 T 恤右移 4px 比别类更远({f['pix_fraction_farther']:.1%})\n上装四类外轮廓高度重叠"
          if isinstance(f.get("pix_fraction_farther"), (int, float)) else "平移 4px 像素失配严重\n上装四类外轮廓高度重叠",
          "T-shirt/top、Trouser、Pullover、Dress、Coat、Sandal、Shirt、Sneaker、Bag、Ankle boot（含上装 / 鞋类 / 包裤三大群）。"),
@@ -1453,9 +1549,9 @@ def s12_setup(d: Deck):
     n_noi = f"{f['n_noise']:,}" if isinstance(f.get("n_noise"), int) else DASH
     n_e05 = str(f["n_exp_E05"]) if isinstance(f.get("n_exp_E05"), int) else DASH
     s = d.slide("S12_setup", SECTION["design"],
-                "七组对照实验（E01–E05）：基准、消融、鲁棒性与特征分解",
+                "五组对照实验设计：从零基准、消融、压测到特征分解",
                 lede=f"全套完成 {n_rec} 条有效评估记录（含 {n_fit} 次独立训练、{n_noi} 次测试噪声复评）及 {n_e05} 份嵌入快照，全部按同一协议复现。",
-                source="完整实验矩阵与超参数锁定于 configs/protocol.yaml 与 docs/experiment_protocol.md §2–§4。")
+                source="所有实验固定同一数据划分与 3 个随机种子（0、1、2），超参数与停机条件在实验开始前一次锁定。")
     # Family legend strip
     d.family_legend(s, MX, 1.72, include_pretrained=True)
     d.text(s, MX + 6.95, 1.72, 5.08, 0.26, "11 种方法按五大家族统一着色（贯穿后文所有结果图）",
@@ -1466,23 +1562,23 @@ def s12_setup(d: Deck):
         return f"{v} {unit}" if isinstance(v, int) else DASH
 
     rows = [
-        ["编号", "实验主题", "数据集", "对比方法 / 受控因子", "有效规模", "回答的核心问题"],
-        ["E01", "从零训练主基准", "3 个数据集", "9 种从零方法（经典 / AE / 生成 / 对比）",
+        ["组别", "实验主题", "数据集", "对比方法 / 受控因子", "有效规模", "回答的核心问题"],
+        ["实验 1", "从零训练主基准", "3 个数据集", "9 种从零方法（经典 / AE / 生成 / 对比）",
          f"3 种子 · {_cnt('n_exp_E01')}", "从零训练谁领先？何时失效？"],
-        ["E02", "机制与结构消融", "Fashion-MNIST", "冻编码器 / 随机中心 / 无预训练 / $\\lambda$ / 维度 $d$",
+        ["实验 2a", "机制与结构消融", "Fashion-MNIST", "冻编码器 / 随机中心 / 无预训练 / $\\lambda$ / 维度 $d$",
          f"3 种子 · {_cnt('n_exp_E02')}", "DEC 增益真正来自哪一步？"],
-        ["E02_fixed", "IDEC 固定轮次对照", "Fashion-MNIST", "关闭早停，固定 50 轮扫描 $\\lambda \\in [0, 10]$",
+        ["实验 2b", "IDEC 固定轮次对照", "Fashion-MNIST", "关闭早停，固定 50 轮扫描 $\\lambda \\in [0, 10]$",
          f"3 种子 · {_cnt('n_exp_E02_fixed')}", "排除早停干扰，$\\lambda$ 怎样起作用？"],
-        ["E03", "数据分布敏感性", "Fashion-MNIST", "样本量 / 长尾不平衡 / 离群点 / 簇数 $K$",
+        ["实验 3a", "数据分布敏感性", "Fashion-MNIST", "样本量 / 长尾不平衡 / 离群点 / 簇数 $K$",
          f"3 种子 · {_cnt('n_exp_E03')}", "小样本、偏斜、错估 $K$ 如何影响？"],
-        ["E03_noise", "测试高斯噪声压测", "3 个数据集", "$\\sigma \\in \\{0, 0.05, 0.1, 0.2, 0.3\\}$，含双视角评估",
+        ["实验 3b", "测试高斯噪声压测", "3 个数据集", "不重训，测试图加噪 $\\sigma \\in \\{0, 0.05, 0.1, 0.2, 0.3\\}$",
          f"复评 · {_cnt('n_exp_E03_noise')}", "加噪后谁抗噪、谁会发生塌缩？"],
-        ["E04", "编码器 × 聚类器", "3 个数据集", "5 编码器（含 DINOv2 / CLIP）× 3 聚类器",
+        ["实验 4", "编码器 × 聚类器", "3 个数据集", "5 编码器（含 DINOv2 / CLIP）× 3 聚类器",
          f"3 种子 · {_cnt('n_exp_E04')}", "改表示与换聚类器谁的跨度大？"],
-        ["E05", "空间几何与稳定性", "3 个数据集", "9 方法训练集嵌入快照 + 加噪配对 Jaccard",
+        ["实验 5", "空间几何与稳定性", "3 个数据集", "9 方法隐空间快照 + 加噪前后簇成员一致度",
          f"单种子 · {_cnt('n_exp_E05', '份')}", "隐空间如何演化？分簇稳不稳？"],
     ]
-    d.table(s, MX, 2.04, CW, rows, col_w=[1.06, 1.72, 1.38, 3.62, 1.45, 2.80],
+    d.table(s, MX, 2.04, CW, rows, col_w=[1.02, 1.72, 1.38, 3.66, 1.45, 2.80],
             size=10.3, header_size=10.3, row_h=0.39,
             align=["l", "l", "c", "l", "c", "l"],
             bold_cells={(i, 0) for i in range(1, 8)}, header_fill=S.PANEL)
@@ -1512,63 +1608,66 @@ def s12_setup(d: Deck):
 
 def s12b_metrics_rules(d: Deck):
     s = d.slide("S12b_metrics_rules", SECTION["design"],
-                "评价指标定义与四项防泄密实验铁律",
+                "评价指标通俗解释与四项防泄密实验铁律",
                 lede="所有实验结论建立在“训练零标签、规则事前锁、耗时端到端、预训练分表记”四条硬约束之上。",
-                source="协议与代码约束见 configs/protocol.yaml 与 AGENTS.md；全部图表由 scripts/analyze.py 从 results/raw 自动生成。")
+                source="以上四条规则在实验开始前全部锁定，保证后面每一页结果对比的胜负都来自方法本身，而非调参巧合或数据泄密。")
 
     lx, lw = MX, 6.18
     rx, rw = MX + lw + 0.30, CW - lw - 0.30
 
     # Left Card 1: ARI (primary metric)
-    d.rect(s, lx, 1.74, lw, 1.70, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
-    d.rect(s, lx, 1.74, 0.09, 1.70, fill=S.DEEP)
-    d.text(s, lx + 0.22, 1.82, lw - 0.34, 0.28, "主指标：ARI（调整兰德指数，扣除随机重合期望）",
-           size=12.5, bold=True, color=S.INK)
-    d.equation(s, "metric_ari", lx + 0.22, 2.13, scale=0.72, max_w=lw - 0.44)
-    d.rect(s, lx + 0.22, 3.00, lw - 0.40, 0.34, fill="#EAF2FC", line=S.DEEP, radius=0.15, line_w=0.75)
-    d.text(s, lx + 0.30, 3.00, lw - 0.56, 0.34,
-           "读图直觉标尺： 0 ≈ 随机乱分　|　0.5 ≈ 明显分出大类　|　1.0 = 与真实分类完全一致",
-           size=10.3, bold=True, color=S.DEEP_DARK, align="c", anchor="m")
+    d.rect(s, lx, 1.74, lw, 1.82, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
+    d.rect(s, lx, 1.74, 0.09, 1.82, fill=S.DEEP)
+    d.text(s, lx + 0.22, 1.81, lw - 0.34, 0.26, "主指标：ARI（调整兰德指数，扣除随机重合期望）",
+           size=12.2, bold=True, color=S.INK)
+    d.text(s, lx + 0.22, 2.08, lw - 0.34, 0.24,
+           "直觉：任取两张图配对，看预测与真实是否一致判为“同组/异组”，再扣除随机乱分的巧合分。",
+           size=9.7, color=S.SECONDARY)
+    d.equation(s, "metric_ari", lx + 0.22, 2.34, scale=0.66, max_w=lw - 0.44)
+    d.rect(s, lx + 0.22, 3.13, lw - 0.40, 0.33, fill="#EAF2FC", line=S.DEEP, radius=0.15, line_w=0.75)
+    d.text(s, lx + 0.30, 3.13, lw - 0.56, 0.33,
+           "读图标尺： 0 ≈ 随机乱分　|　0.5 ≈ 明显分出大类　|　1.0 = 与真实分类完全一致",
+           size=10.2, bold=True, color=S.DEEP_DARK, align="c", anchor="m")
 
     # Left Card 2: ACC & NMI side-by-side
-    d.rect(s, lx, 3.56, lw, 1.66, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
-    d.rect(s, lx, 3.56, 0.09, 1.66, fill=S.CLASSICAL_DARK)
-    d.line(s, lx + lw / 2 + 0.04, 3.70, lx + lw / 2 + 0.04, 5.08, color=S.HAIRLINE, width=1.0)
+    d.rect(s, lx, 3.68, lw, 1.56, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
+    d.rect(s, lx, 3.68, 0.09, 1.56, fill=S.CLASSICAL_DARK)
+    d.line(s, lx + lw / 2 + 0.04, 3.80, lx + lw / 2 + 0.04, 5.12, color=S.HAIRLINE, width=1.0)
     # ACC sub-column
-    d.text(s, lx + 0.22, 3.64, 2.80, 0.26, "ACC（匈牙利最优匹配准确率）", size=11.5, bold=True, color=S.INK)
-    d.equation(s, "metric_acc", lx + 0.22, 3.96, scale=0.76, max_w=2.76)
-    d.text(s, lx + 0.22, 4.62, 2.82, 0.52,
-           "枚举双射分配映射 $m$；要求 $K_{\\mathrm{pred}} = K_{\\mathrm{true}}$。",
-           size=10.0, color=S.BODY, line=1.22)
+    d.text(s, lx + 0.22, 3.75, 2.80, 0.25, "ACC（最优配对准确率）", size=11.4, bold=True, color=S.INK)
+    d.equation(s, "metric_acc", lx + 0.22, 4.04, scale=0.72, max_w=2.76)
+    d.text(s, lx + 0.22, 4.66, 2.82, 0.52,
+           "找最佳一一对应编号 $m$ 算正确率；要求预测簇数等于真实类数。",
+           size=9.8, color=S.BODY, line=1.20)
     # NMI sub-column
     mx2 = lx + lw / 2 + 0.18
-    d.text(s, mx2, 3.64, 2.75, 0.26, "NMI（归一化互信息）", size=11.5, bold=True, color=S.INK)
-    d.equation(s, "metric_nmi", mx2, 3.96, scale=0.76, max_w=2.66)
-    d.text(s, mx2, 4.62, 2.75, 0.52,
-           "支持任意 $K_{\\mathrm{pred}} \\neq K_{\\mathrm{true}}$；但簇数变多时比 ARI 更宽松。",
-           size=10.0, color=S.BODY, line=1.22)
+    d.text(s, mx2, 3.75, 2.75, 0.25, "NMI（归一化互信息）", size=11.4, bold=True, color=S.INK)
+    d.equation(s, "metric_nmi", mx2, 4.04, scale=0.72, max_w=2.66)
+    d.text(s, mx2, 4.66, 2.75, 0.52,
+           "衡量预测簇透露了多少真实信息；支持任意簇数，但簇多时偏宽松。",
+           size=9.8, color=S.BODY, line=1.20)
 
     # Left Card 3: Unsupervised Jaccard stability + Silhouette warning
-    d.rect(s, lx, 5.34, lw, 1.50, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
-    d.rect(s, lx, 5.34, 0.09, 1.50, fill=S.CONTRASTIVE)
-    d.text(s, lx + 0.22, 5.42, lw - 0.34, 0.28, "无标签稳定性（宏观 Jaccard）与内部指标（Silhouette）",
-           size=12.0, bold=True, color=S.INK)
-    d.equation(s, "jaccard", lx + 0.22, 5.82, scale=0.70, max_w=2.20)
+    d.rect(s, lx, 5.36, lw, 1.48, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
+    d.rect(s, lx, 5.36, 0.09, 1.48, fill=S.CONTRASTIVE)
+    d.text(s, lx + 0.22, 5.43, lw - 0.34, 0.26, "无标签稳定性（宏观 Jaccard）与轮廓系数（Silhouette）",
+           size=11.8, bold=True, color=S.INK)
+    d.equation(s, "jaccard", lx + 0.22, 5.82, scale=0.68, max_w=2.20)
     d.text(s, lx + 2.58, 5.74, lw - 2.76, 1.04,
-           [["• ", ("宏观 Jaccard：", {"bold": True}), "加噪 $\\sigma = 0.1$ 前后簇成员经匈牙利对齐后的交并比均值，无需真实标签即可测稳定性。"],
-            ["• ", ("Silhouette 禁忌：", {"bold": True}), "只在同一嵌入维度内比较，绝不跨 10 维与 384/784 维直接比大小。"]],
-           size=10.1, color=S.BODY, line=1.24, after=3)
+           [["• ", ("宏观 Jaccard：", {"bold": True}), "加噪 $\\sigma = 0.1$ 前后每组交集 ÷ 并集的均值，完全不碰标签即可衡量“分得稳不稳”。"],
+            ["• ", ("轮廓系数边界：", {"bold": True}), "衡量类内紧、类间远；但只能在同一特征维度内比，绝不跨 10 维与 384/784 维直接比。"]],
+           size=9.9, color=S.BODY, line=1.23, after=3)
 
     # Right column: 4 hard protocol iron rules
     rules = [
-        (S.DEEP, "铁律 1 · 标签严格隔离（无任何数据泄密）",
-         "所有模型 $\\mathrm{fit}(x)$ 不读标签；测试标签只在 run_one / eval_noise 返回后评分。不平衡子集仅按训练集构造比例，不参与损失、早停或选种子。"),
-        (S.CLASSICAL_DARK, "铁律 2 · 早停与追加轮次事前写入配置",
-         "DEC / IDEC 早停仅看训练集簇分配变化率 $\\Delta < 0.1\\%$（连续 2 次）；追加训练轮次只看训练损失是否仍在下降。看到测试集分数后绝不改规则或换种子。"),
-        (S.GENERATIVE, "铁律 3 · 端到端耗时记账与零手填数据",
-         "训练时间必须包含预训练 + 微调 + 聚类全链路（如 DEC 含 AE 预训练）。全部图与表由 analyze.py 从 results/raw 自动生成，失败运行原样保留。"),
-        (S.PRETRAINED, "铁律 4 · 同口径统计与外部预训练分表",
-         "主表统一报 3 种子均值 ± 标准差，耗时对比仅采纳同卡 RTX 4060 的 E01 记录；DINOv2 / CLIP 借助外部数据，与从零训练严格分表报告。"),
+        (S.DEEP, "铁律 1 · 训练全程零标签（严防信息泄密）",
+         "所有模型的训练过程绝不接收真实标签；测试集标签只在训练彻底结束、输出最终分组后才用于打分。不平衡实验也仅按训练集抽样，不参与损失或早停。"),
+        (S.CLASSICAL_DARK, "铁律 2 · 停机与换轮规则事前锁定",
+         "DEC / IDEC 的早停只看训练集自身分簇变化率 $\\Delta < 0.1\\%$（连续 2 轮）；追加训练只看训练损失是否仍在下降。看到测试集分数后绝不改规则或换种子。"),
+        (S.GENERATIVE, "铁律 3 · 端到端全链路计费与如实记账",
+         "训练时间必须计入“预训练 + 微调 + 聚类”全链路（如 DEC 含 AE 预训练）。全部图表直接由原始实验日志自动汇总生成，失败运行原样保留、绝不手填。"),
+        (S.PRETRAINED, "铁律 4 · 同硬件同口径、预训练严格分表",
+         "主结果统一报 3 种子均值 ± 标准差；耗时限定同卡 RTX 4060 实测；DINOv2 / CLIP 借助外部海量数据，与从零训练严格分表。"),
     ]
     ry0, rh, rgap = 1.74, 1.17, 0.14
     for i, (accent, head, body) in enumerate(rules):
@@ -1576,7 +1675,7 @@ def s12b_metrics_rules(d: Deck):
         d.rect(s, rx, y, rw, rh, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
         d.rect(s, rx, y, 0.09, rh, fill=accent)
         d.text(s, rx + 0.22, y + 0.11, rw - 0.34, 0.28, head, size=12.0, bold=True, color=accent)
-        d.text(s, rx + 0.22, y + 0.42, rw - 0.34, 0.68, body, size=10.1, color=S.BODY, line=1.24)
+        d.text(s, rx + 0.22, y + 0.41, rw - 0.34, 0.70, body, size=10.0, color=S.BODY, line=1.23)
 
 
 def s13_benchmark(d: Deck):
@@ -1733,7 +1832,7 @@ def s19_components(d: Deck):
                       (" → 好起点比联合微调更关键。", {"bold": True, "color": S.DEEP})])
     if f.get("lam_fx_gap_1") is not None and f.get("lam_fx_gap_10") is not None:
         lines.append([("右（重构项有帮倒忙吗）：", {"bold": True, "color": S.INK}),
-                      ("固定 50 轮后，$\\lambda \\le 0.1$ 与 DEC 持平；$\\lambda = 1, 10$ 平均低 ", {}),
+                      ("固定 50 轮消去早停时长差后，$\\lambda \\le 0.1$ 持平；$\\lambda = 1, 10$ 低 ", {}),
                       (f"{f['lam_fx_gap_1']:.2f}", {"bold": True, "color": S.INK}), ("、", {}),
                       (f"{f['lam_fx_gap_10']:.2f}", {"bold": True, "color": S.INK}),
                       (f"（{f.get('lam_fx_seeds', 3)} 种子全降）→ 过强重构阻碍聚拢。" if recon_hurts else "。", {})])
@@ -1887,7 +1986,7 @@ def s24_limits(d: Deck):
     qr = ASSETS / "qr_repo.png"
     if qr.exists():
         d.image(s, qr, W - MX - 1.15, 6.2, w=1.15, h=1.15)
-        d.text(s, W - MX - 4.2, 6.05, 2.9, 1.45, "代码、协议、原始记录\n与本幻灯片的生成脚本", size=11.5, color="#A1A1AA",
+        d.text(s, W - MX - 4.2, 6.05, 2.9, 1.45, "延伸资料（可选）\n开源代码与完整原始实验日志", size=11.5, color="#A1A1AA",
                align="r", anchor="m", line=1.35)
 
 
@@ -2019,8 +2118,8 @@ def a06_references(d: Deck, t: dict):
     d.text(s, MX, 1.6, CW, 5.3, refs, size=12.5, color=S.BODY, line=1.25, after=7)
 
 
-SLIDES = [s01_cover, s05_core_idea, s06_paradigms, s06b_why_methods, s06c_method_traits,
-          s02_question, s04_pixel_distance,
+SLIDES = [s01_cover, s05_core_idea, s04_pixel_distance, s06_paradigms, s06b_why_methods, s06c_method_traits,
+          s02_question, s06d_basics_ae_classic,
           s07_dec, s08_idec, s09_vade, s10_contrastive, s11_pretrained, s11b_architectures,
           s11c_deriv_classical_dec, s11d_deriv_vade_contrast, s12a_datasets, s12_setup, s12b_metrics_rules,
           s13_benchmark, s14_geometry, s15_repr_vs_clusterer, s16_pixels_vs_dinov2, s17_noise, s18_sample_size,

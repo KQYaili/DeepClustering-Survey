@@ -179,7 +179,7 @@ class Issue3And5CostAndHygieneTests(unittest.TestCase):
 
 
 class Issue1And4And5PptBindingTests(unittest.TestCase):
-    VERDICT, GUIDE, STABILITY = 27, 28, 26  # zero-based slide indices (30 main + 6 appendix)
+    VERDICT, GUIDE, STABILITY = 28, 29, 27  # zero-based slide indices (31 main + 6 appendix)
 
     def test_pptx_updates_dynamically_from_tables_and_handles_missing_selection(self):
         """Issue #1 & #4: mutating tables changes rendered PPT text; missing/null selection renders fallback."""
@@ -207,7 +207,7 @@ class Issue1And4And5PptBindingTests(unittest.TestCase):
             build_pptx.build(tables_dir=tables, out_path=out_pptx)
 
             prs = Presentation(out_pptx)
-            self.assertEqual(len(prs.slides), 36)
+            self.assertEqual(len(prs.slides), 37)
             for index in (self.VERDICT, self.GUIDE):
                 text = _extract_slide_text(prs, index)
                 self.assertIn("0.812", text)
@@ -239,19 +239,20 @@ class Issue1And4And5PptBindingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_pptx.build(out_path=tmp_dir / "fail1.pptx", notes_path=bad_path)
 
-            # 2) Valid build embeds [SlideID] tag into all 36 slides' notes and resolves every {fact}
+            # 2) Valid build embeds [SlideID] tag into all 37 slides' notes and resolves every {fact}
             ok_pptx = tmp_dir / "ok.pptx"
             build_pptx.build(out_path=ok_pptx)
             prs = Presentation(ok_pptx)
-            self.assertEqual(len(prs.slides), 36)
+            self.assertEqual(len(prs.slides), 37)
             for idx, slide in enumerate(prs.slides):
                 note_txt = slide.notes_slide.notes_text_frame.text.strip()
                 self.assertTrue(note_txt.startswith("["), f"Slide {idx + 1} note missing [SlideID] header")
                 self.assertNotRegex(note_txt, r"\{[A-Za-z_][^}]*\}", f"Slide {idx + 1} has an unresolved fact")
 
-    def test_inline_latex_converts_to_native_powerpoint_omml(self):
-        """Inline $...$ expressions must render as native <a14:m><m:oMath> equations, not raw '$...$' text."""
+    def test_inline_latex_converts_to_native_powerpoint_omml_and_self_contained(self):
+        """Inline $...$ renders as native OMML; slides have zero repo-doc punts; .txt export resolves all facts."""
         from lxml import etree as ET
+        import export_notes_docx
         from visualization.omml import NS_M, build_inline_omath
 
         node = build_inline_omath(r"L_{\mathrm{MSE}} + \gamma L_{\mathrm{KL}}, \quad \hat{x}, \tilde{\mu}_j", 12, "#17171A")
@@ -259,15 +260,33 @@ class Issue1And4And5PptBindingTests(unittest.TestCase):
         self.assertEqual(len(omaths), 1)
         self.assertTrue(node.xpath(".//m:sSub", namespaces={"m": NS_M}))
         self.assertTrue(node.xpath(".//m:acc", namespaces={"m": NS_M}))
-        # Verify built derivation slides contain native OMML elements and zero raw '$' markers
         with TemporaryDirectory() as tmp:
             out_pptx = Path(tmp) / "omml_check.pptx"
             build_pptx.build(out_path=out_pptx)
             prs = Presentation(out_pptx)
-            s11c_xml = ET.tostring(prs.slides[13]._element, encoding="unicode")
+            # S11c_deriv_classical_dec is slide 15 (0-based index 14)
+            s11c_xml = ET.tostring(prs.slides[14]._element, encoding="unicode")
             self.assertIn("oMath", s11c_xml)
-            self.assertNotIn("L_MSE", _extract_slide_text(prs, 13))
-            self.assertNotIn("$", _extract_slide_text(prs, 13))
+            self.assertNotIn("L_MSE", _extract_slide_text(prs, 14))
+            self.assertNotIn("$", _extract_slide_text(prs, 14))
+            # Verify no slide punts the audience to internal repo files or scripts
+            forbidden_punts = ("docs/mathematical_foundations.md", "docs/experiment_protocol.md", "docs/taxonomy.md",
+                               "configs/protocol.yaml", "AGENTS.md", "scripts/analyze.py", "results/tables/e01",
+                               "run_one", "eval_noise")
+            for idx in range(len(prs.slides)):
+                txt = _extract_slide_text(prs, idx)
+                for tok in forbidden_punts:
+                    self.assertNotIn(tok, txt, f"Slide {idx + 1} should not rely on repo file {tok!r}")
+            # Verify .txt & .docx exporter writes all 37 slides with zero unresolved placeholders
+            out_docx, out_txt = export_notes_docx.export_all(
+                out_docx=Path(tmp) / "notes.docx", out_txt=Path(tmp) / "notes.txt"
+            )
+            self.assertTrue(out_docx.exists() and out_txt.exists())
+            txt_body = out_txt.read_text(encoding="utf-8")
+            self.assertIn("【第 1 页】", txt_body)
+            self.assertIn("【第 31 页】", txt_body)
+            self.assertIn("【第 37 页（附录 A06）】", txt_body)
+            self.assertNotRegex(txt_body, r"\{[A-Za-z_][^}]*\}")
 
 
 if __name__ == "__main__":

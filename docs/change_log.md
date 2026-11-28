@@ -4,6 +4,15 @@
 
 ## 2026-11-28
 
+### PPT 全自包含重构（正文 31 页 + 附录 6 页）与 `.txt` 逐页口语讲稿导出
+
+- **脱离仓库与论文依赖，零基础当场听懂**：
+  - 将“T 恤平移 4 像素距离失配实证（`S04_pixel_distance`）”前置到第 3 页紧接“什么是深度聚类”，不再让听众往后翻页；
+  - 新增第 8 页前置基石页 `S06d_basics_ae_classic`：用左侧三张卡片讲清 K-means / PCA / GMM（EM）三种经典基线，用右侧原生矢量沙漏图讲清自编码器（AE）“先压扁再还原 + SSE 重构误差”的直觉，并速览 MLP / CNN / ViT 三种看图网络部件；
+  - 在各模型、推导与指标页现场补齐通俗翻译：DEC 重尾 Student-$t$ 与 KL 散度、VaDE 重参数化 $z = \mu + \sigma \odot \varepsilon$ 为何可求导、对比学习温度 $\tau$ 与 $N \times K$ 概率矩阵“行对比 vs 列对比”、$L_2$ 单位球面归一化、ARI 样本对直觉与轮廓系数边界；
+  - 彻底清除幻灯片中全部对 `docs/*.md`、`configs/protocol.yaml`、`AGENTS.md`、`run_one`、`analyze.py`、`results/raw` 等仓库内部文件与编号（`E01–E05` 改为通俗中文 `实验 1–实验 5`）的跳转依赖，将末页二维码改为“延伸资料（可选）”。
+- **新增动态 `.txt` 逐页口语讲稿导出**：扩展 `scripts/export_notes_docx.py` 同步生成 `presentation/speaker_notes.txt` 与 `presentation/speaker_notes.docx`，覆盖全部 37 页（31 页正文 + 6 页附录），全部数字动态绑定自 `results/tables/`，新增单元测试校验全篇零仓库跳转与 `.txt` 占位符零残留。
+
 ### PPT 全篇行内数学公式原生 OMML 化与本地版同步
 
 - **新增跨平台纯 Python LaTeX → OMML 转换器（`src/visualization/omml.py`）**：将幻灯片正文、卡片、架构框与表格单元格中原本以纯文本下划线或 Unicode 书写的数学记号（如 `$L_{\mathrm{MSE}} + \gamma L_{\mathrm{KL}}$`、`$\lambda = 1/(\gamma D)$`、`$\sigma_{kd}^2$`、`$q^*(c \mid x) = p(c \mid z)$`、`$z \in \mathbb{R}^{10}$`、`$(p_{ij}-q_{ij})(1+\|z_i-\mu_j\|_2^2)^{-1}$`、`$f_\theta$`、`$g_\varphi$`、`$\tilde{x}_1$`、`$\hat{x}$`、`$K_{\mathrm{pred}} = K_{\mathrm{true}}$`、`$A_k, B_k$` 等）统一解析并嵌入 PowerPoint 原生可编辑公式节点（`<a14:m><m:oMath>`，Cambria Math 排版，继承周围字号、加粗与家族配色，消除纯文本拼写红线与下划线残留）。

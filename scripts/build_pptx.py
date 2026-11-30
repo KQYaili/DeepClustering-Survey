@@ -715,7 +715,7 @@ def s05_core_idea(d: Deck):
     y, h = 1.92, 1.18
     xs = [MX, 3.25, 5.85, 8.45, 10.85]
     labels = [("图像 $x$", "784 / 3072 维像素"), ("编码器 $f_\\theta$", "自动“看懂”图的网络"),
-              ("表示 $z$", "浓缩特征（约 10 维）"), ("聚类器", "按新坐标划组"), ("簇 $\\hat{c}$", "输出的类别编号")]
+              ("表示 $z$", "浓缩特征（约 10 维）"), ("聚类器", "按新坐标划簇"), ("簇 $\\hat{c}$", "输出的簇编号")]
     fills = [S.PANEL, "#E3EEFB", S.PANEL, S.PANEL, S.PANEL]
     widths = [1.95, 1.95, 1.95, 1.95, 1.83]
     for (label, sub), x, fill, w in zip(labels, xs, fills, widths):
@@ -752,7 +752,7 @@ def s06_paradigms(d: Deck):
          [("AE + K-means", S.DEEP, True), ("SimCLR + K-means", S.CONTRASTIVE, True)]),
         ("联合优化", "边画地图，边划区", "同一个损失同时更新特征与簇中心",
          [("DEC、IDEC", S.DEEP, True), ("CC", S.CONTRASTIVE, True)]),
-        ("生成式", "给每类画概率云", "假设每类是一团正态分布再画成图",
+        ("生成式", "给每簇画概率云", "假设每个簇呈正态分布并解码画图",
          [("VaDE", S.GENERATIVE, True)]),
         ("迭代式", "边猜边教自己", "用本轮分组当伪标签训下一轮特征",
          [("DeepCluster", S.MUTED, False), ("SwAV", S.MUTED, False)]),
@@ -781,7 +781,7 @@ def s06_paradigms(d: Deck):
                        align="c", anchor="m")
                 if j < 2:
                     d.arrow(s, bx + 0.56 + j * 0.8, by + 0.24, bx + 0.82 + j * 0.8, by + 0.24)
-            d.text(s, x, by + bh + 0.14, cw, 0.3, "类别 $c$ → 特征 $z$ → 图像 $x$", size=11, color=S.SECONDARY, align="c")
+            d.text(s, x, by + bh + 0.14, cw, 0.3, "潜簇 $c$ → 特征 $z$ → 图像 $x$", size=11, color=S.SECONDARY, align="c")
         else:
             _mini_node(d, s, bx, by, bw, bh, "表示", rep)
             _mini_node(d, s, bx + 1.25, by, bw, bh, "聚类", clu)
@@ -1121,7 +1121,7 @@ def s09_vade(d: Deck):
                 source="Jiang et al., Variational Deep Embedding, IJCAI 2017 · 本项目实现中重构项采用每图平方误差（SSE），非 Bernoulli 交叉熵。")
     d.text(s, MX, 1.52, 6.5, 0.28, "生成过程（模型怎么“想象”出一张图）", size=12.5, color=S.SECONDARY)
     d.equation(s, "vade_gen", MX, 1.82, scale=0.76)
-    d.text(s, MX, 2.34, 6.6, 0.30, "① 按比例 $\\pi$ 抽类别 $c$  →  ② 在该类正态云抽特征 $z$  →  ③ 解码画成图 $x$",
+    d.text(s, MX, 2.34, 6.6, 0.30, "① 按比例 $\\pi$ 抽潜簇 $c$  →  ② 在该簇正态云抽特征 $z$  →  ③ 解码画成图 $x$",
            size=11.8, bold=True, color=S.GENERATIVE)
     d.text(s, MX, 2.74, 6.5, 0.28, "训练目标（证据下界 ELBO）", size=12.5, color=S.SECONDARY)
     d.equation(s, "vade_elbo", MX, 3.04, scale=0.76)
@@ -1167,7 +1167,7 @@ def s09_vade(d: Deck):
     d.arrow(s, MX + 5.84, ym, MX + 5.96, ym, color=S.GENERATIVE, width=1.5)
     d.box(s, MX + 5.98, ym - 0.34, 0.64, 0.68, "$\\hat{x}$", fill=S.PANEL, size=12, sub="$\\mathrm{SSE}$", sub_size=9, line=S.GENERATIVE)
     d.text(s, MX, 6.28, 6.62, 0.45,
-           "推断：由编码器得 $\\mu$ 及每簇后验 $\\gamma_c$ 判类别；生成：从 GMM 抽 $z$ 经解码器画图。",
+           "推断：由编码器得 $\\mu$ 及每簇后验 $\\gamma_c$ 定簇编号；生成：从 GMM 抽 $z$ 经解码器画图。",
            size=11.5, color=S.SECONDARY, line=1.35)
     # comparison on the right
     x0 = 7.62

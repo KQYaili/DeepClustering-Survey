@@ -2,6 +2,22 @@
 
 这份记录面向需要阅读、讲解和复现实验的人，按日期说明仓库做过的工作和验证结果。内部运行留痕单独保存在 `results/history/`、`results/provenance/` 和 `results/attempts/`，首页不展开内部校验字段。
 
+## 2026-12-01
+
+### 九张深度聚类神经网络架构图原生分 9 页复现（正文 34 页 + 附录 6 页，共 40 页）
+
+- **一方法一页、全原生可编辑复现**：将全部 9 张方法架构图（非神经网络基线 + 8 种深度聚类模型）拆分并分别嵌入第 8–16 页独立页面，均由 `scripts/build_pptx.py` 使用 PowerPoint 原生形状、连接箭头、原生 OMML 行内公式与真实 MNIST 手写数字“3”缩略图（`presentation/assets/digit3_*.png`，由 `scripts/render_illustrations.py` 从 `strip_mnist.png` 生成）绘制：
+  - **第 8 页（`S06d_basics_classic`）**：补充：非神经网络方法（K-means / PCA + K-means / GMM）结构图 + MLP/CNN/ViT 三部件速览；
+  - **第 9 页（`S06e_ae_kmeans`，新增）**：1. AE + K-means（编码器/解码器 `784→500→500→2000→10`、数字“3”输入与重构、虚线二阶段 `z → K-means → 簇编号`）；
+  - **第 10 页（`S07_dec`）**：2. DEC（预训练编码器、簇中心、Student-$t$ 软分配、平方锐化 $P$、$\mathrm{KL}(P\|Q)$ 与反向更新回路）；
+  - **第 11 页（`S08_idec`）**：3. IDEC（A 聚类头 + B 解码器重构双分支与总损失拔河）；
+  - **第 12 页（`S09_vade`）**：4. VaDE（变分编码器、$\mu/\log\sigma^2$、重参数采样、隐空间 GMM 先验、重构与后验、ELBO）；
+  - **第 13 页（`S10a_simclr`，拆分独立页）**：5. SimCLR + K-means（双增强数字“3”视图、共享 `SmallCNN`、投影头 $g$、NT-Xent、二阶段 K-means）；
+  - **第 14 页（`S10b_cc`，拆分独立页）**：6. CC 对比聚类（共享 `SmallCNN`、实例行对比头 + 簇列对比头 $N\times K$ 矩阵 $Y$ 与总损失）；
+  - **第 15 页（`S11a_dinov2`，拆分独立页）**：7. DINOv2 + K-means（$224^2\times 3$、冻结 ViT-S/14、384 维、$L_2$ 归一化与 K-means）；
+  - **第 16 页（`S11b_clip`，拆分独立页）**：8. CLIP + K-means（含“仅预训练阶段使用”文本编码器虚线框、冻结 ViT-B/32、512 维、$L_2$ 归一化、K-means 及 TAC/VLM4Cluster 前沿）。
+- **同步配套文档与测试**：同步更新 `presentation/speaker_notes.md`、`.txt`、`.docx`、`presentation/outline.md`、`presentation/figure_registry.md` 及 `tests/test_audit_and_ppt.py`（40 页全检），并通过 `PptQA` 与云端导出逐页视觉核验。
+
 ## 2026-11-28
 
 ### PPT 全自包含重构（正文 31 页 + 附录 6 页）与 `.txt` 逐页口语讲稿导出

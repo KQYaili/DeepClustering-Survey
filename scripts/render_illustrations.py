@@ -189,9 +189,34 @@ def readme_mosaics() -> None:
     plt.close(fig)
 
 
+def digit3_diagram_tiles(size: int = 224) -> None:
+    """Crop real MNIST digit '3' tile from strip_mnist.png to illustrate input, recon & contrastive views."""
+    from PIL import ImageEnhance
+
+    strip = Image.open(ASSETS / "strip_mnist.png").convert("L")
+    tile = strip.crop((128, 0, 192, 64))
+    base = tile.resize((size, size), Image.Resampling.NEAREST)
+    base.convert("RGB").save(ASSETS / "digit3_input.png")
+    recon = base.filter(ImageFilter.GaussianBlur(radius=2.2))
+    recon.convert("RGB").save(ASSETS / "digit3_recon.png")
+    v1 = ImageEnhance.Brightness(
+        base.rotate(10, resample=Image.Resampling.BILINEAR, fillcolor=0)
+            .crop((14, 14, size - 14, size - 14))
+            .resize((size, size), Image.Resampling.BILINEAR)
+    ).enhance(1.18)
+    v1.convert("RGB").save(ASSETS / "digit3_view1.png")
+    v2 = ImageEnhance.Contrast(
+        base.rotate(-12, resample=Image.Resampling.BILINEAR, fillcolor=0)
+            .crop((10, 18, size - 18, size - 10))
+            .resize((size, size), Image.Resampling.BILINEAR)
+    ).enhance(1.30)
+    v2.convert("RGB").save(ASSETS / "digit3_view2.png")
+
+
 def main() -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
     dataset_strips()
+    digit3_diagram_tiles()
     info = pixel_distance_example()
     print("pixel distance example:", info)
     noise_strip()

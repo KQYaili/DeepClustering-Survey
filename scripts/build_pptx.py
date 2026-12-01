@@ -1,8 +1,9 @@
-"""Build the 31 + 6 slide self-contained deck from results/tables, results/figures and presentation/assets.
+"""Build the 34 + 6 slide self-contained deck from results/tables, results/figures and presentation/assets.
 
 One message per slide: the title states the finding, the body shows the evidence.
-Every concept, model, derivation, dataset, metric, and experiment is explained directly
-on the slides without relying on the audience to read the repository or original papers.
+Every concept, model architecture (each reproduced on its own dedicated page), derivation,
+dataset, metric, and experiment is explained directly on the slides without relying on the
+audience to read the repository or original papers.
 Every number on a slide and in the speaker notes is read from results/tables at build
 time; a missing table value renders as an em dash. Speaker notes are bound to slides
 by the IDs in presentation/speaker_notes.md and may use {fact} placeholders.
@@ -48,8 +49,8 @@ DASH = "—"
 
 SLIDE_IDS = [
     "S01_cover", "S05_core_idea", "S04_pixel_distance", "S06_paradigms", "S06b_why_methods", "S06c_method_traits",
-    "S02_question", "S06d_basics_ae_classic",
-    "S07_dec", "S08_idec", "S09_vade", "S10_contrastive", "S11_pretrained",
+    "S02_question", "S06d_basics_classic", "S06e_ae_kmeans",
+    "S07_dec", "S08_idec", "S09_vade", "S10a_simclr", "S10b_cc", "S11a_dinov2", "S11b_clip",
     "S11b_architectures", "S11c_deriv_classical_dec", "S11d_deriv_vade_contrast",
     "S12a_datasets", "S12_setup", "S12b_metrics_rules",
     "S13_benchmark", "S14_geometry", "S15_representation_vs_clusterer",
@@ -902,411 +903,759 @@ def s06c_method_traits(d: Deck):
         d.rect(s, MX, y_top, 0.08, h_grp, fill=color)
 
 
-def s06d_basics_ae_classic(d: Deck):
-    s = d.slide("S06d_basics_ae_classic", SECTION["basics"],
-                "前置基石：经典基线与自编码器（AE）是怎么工作的？",
-                lede="看懂后面所有深度模型前，只需先掌握两块地基：经典统计如何分组，以及自编码器如何不靠标签把图像“先压扁再还原”。",
-                source="所有深度聚类本质上都在“先用神经网络学出语义坐标 $z$”与“借用经典思想划分组”之间做组合。")
+# ------------------------------------------------------------------------------- architecture diagram helpers
+_TINT_BLUE, _LINE_BLUE = "#EAF2FC", "#6D9FD8"
+_TINT_PURPLE, _LINE_PURPLE = "#F4ECF8", "#9E6AC4"
+_TINT_GREEN, _LINE_GREEN = "#E8F6EE", "#4FA673"
+_TINT_ORANGE, _LINE_ORANGE = "#FDF1E6", "#E58B3B"
+_TINT_ROSE, _LINE_ROSE = "#FDECEC", "#E08E8E"
+_TINT_YELLOW, _LINE_YELLOW = "#FEF3C7", "#DFB13E"
+_TINT_CLUSTER, _LINE_CLUSTER = "#EDE7F6", "#9A82C4"
+_TINT_LATENT, _LINE_LATENT = "#FCEEF2", "#D88EA6"
 
-    # Left column: 3 classical baselines (x=0.65, w=5.45)
-    lx, lw = MX, 5.45
-    d.text(s, lx, 1.72, lw, 0.28, "一、三种经典统计基线（直接作用于像素或线性投影）",
-           size=12.0, bold=True, color=S.CLASSICAL_DARK)
-    classics = [
-        ("1. K-means（$K$ 均值聚类）",
-         "步骤：随机选 $K$ 个中心 → 每张图归给最近中心 → 用组内均值更新中心 → 迭代收敛。",
-         "特点：极快、天然抗随机噪点；但只认直线欧氏距离，默认每类形状相似且边界呈球形。"),
-        ("2. PCA + K-means（主成分线性降维 + 聚类）",
-         "步骤：找出方差最大的 10 条正交轴，把 784 维压成 10 维再跑 K-means。",
-         "特点：自动滤掉冗余背景与弱噪点，是极快的强工程基线；但仍是线性投影，拉不开弯曲流形。"),
-        ("3. GMM（高斯混合模型 + EM 迭代算法）",
-         "步骤：把数据看成 $K$ 团正态概率云（权重 $\\pi_k$、均值 $\\mu_k$、方差 $\\sigma_k^2$），E 步算软归属 $\\gamma_{ik}$，M 步更新参数。",
-         "特点：能输出每张图属于各类的软概率；但在高维像素上边缘零方差遇噪会急剧放大并导致塌缩。"),
+
+def _arch_card(d: Deck, s, x, y, w, h, header, accent, subtitle=None, footer=None,
+               footer_fill=S.PANEL, footer_line=None, header_h=0.38):
+    """Unified color-coded architecture diagram frame (matches uploaded neural structure poster style)."""
+    d.rect(s, x, y, w, h, fill=S.SURFACE, line=accent, radius=0.03, line_w=1.4)
+    d.rect(s, x, y, w, header_h, fill=accent)
+    d.text(s, x + 0.14, y, w - 0.28, header_h, header, size=11.8, bold=True, color="#FFFFFF", align="c", anchor="m")
+    body_top = y + header_h + 0.06
+    if subtitle:
+        d.text(s, x + 0.16, body_top, w - 0.32, 0.36, subtitle, size=9.8, color=S.BODY, align="c", anchor="m",
+               line=1.18)
+        body_top += 0.40
+    if footer:
+        fh = 0.38
+        fy = y + h - fh - 0.08
+        d.rect(s, x + 0.12, fy, w - 0.24, fh, fill=footer_fill, line=footer_line or accent, radius=0.22, line_w=0.8)
+        d.text(s, x + 0.20, fy, w - 0.40, fh, footer, size=9.6, bold=True, color=S.INK, align="c", anchor="m")
+        body_bot = fy - 0.08
+    else:
+        body_bot = y + h - 0.08
+    return body_top, body_bot
+
+
+def _layer_chain(d: Deck, s, x, y, w, h, dims, fill=S.SURFACE, line=_LINE_BLUE, size=8.8, gap=0.14):
+    """Draw horizontal rounded pills joined by arrows: 784 -> 500 -> 500 -> 2000 -> 10."""
+    n = len(dims)
+    pw = (w - gap * (n - 1)) / n
+    for i, lab in enumerate(dims):
+        px = x + i * (pw + gap)
+        d.box(s, px, y, pw, h, lab, fill=fill, color=S.INK, size=size, bold=True, line=line, radius=0.18, line_w=0.9)
+        if i < n - 1:
+            d.arrow(s, px + pw + 0.015, y + h / 2, px + pw + gap - 0.015, y + h / 2, color=S.SECONDARY, width=1.1)
+
+
+def _digit_box(d: Deck, s, x, y, w, h, img_name, top_label, bottom_label, line=S.HAIRLINE, img_side=0.58):
+    """Compact input/output/view thumbnail box with real MNIST digit 3."""
+    d.rect(s, x, y, w, h, fill="#F7F7F9", line=line, radius=0.08, line_w=1.0)
+    d.text(s, x + 0.04, y + 0.04, w - 0.08, 0.22, top_label, size=9.4, bold=True, color=S.INK, align="c", anchor="m")
+    ix = x + (w - img_side) / 2
+    iy = y + 0.27
+    d.image(s, ASSETS / img_name, ix, iy, w=img_side, h=img_side)
+    d.text(s, x + 0.03, iy + img_side + 0.03, w - 0.06, max(0.24, y + h - (iy + img_side + 0.05)),
+           bottom_label, size=8.0, color=S.SECONDARY, align="c", anchor="m", line=1.12)
+
+
+def s06d_basics_classic(d: Deck):
+    s = d.slide("S06d_basics_classic", SECTION["basics"],
+                "前置基石：非神经网络经典方法与三种看图网络部件",
+                lede="先看清不依赖神经网络的三条传统统计基线，再认清后文 8 种深度模型所用的三类神经网络“看图部件”。",
+                source="左侧三种经典流程对应“非神经网络方法”基线；下一页起逐页展开 8 种深度聚类模型的独立网络结构图。")
+
+    # Left half: Faithful reproduction of "补充：非神经网络方法" card (x=0.65, w=6.42)
+    lx, lw = MX, 6.42
+    bt, bb = _arch_card(
+        d, s, lx, 1.74, lw, 5.06,
+        "补充：非神经网络方法（传统对比基线）", "#4E5560",
+        subtitle="三种经典聚类方法（不使用神经网络骨干），直接在原始像素或线性投影上分组。",
+        footer="这三种方法没有神经网络骨干（极快，但难以拉开弯曲视觉流形）",
+        footer_fill=_TINT_ROSE, footer_line=_LINE_ROSE,
+    )
+    rows = [
+        ("K-means",
+         [("原始像素", "$x \\in \\mathbb{R}^{784}$", S.PANEL, S.HAIRLINE, 1.24),
+          ("距离计算", "（欧氏距离）", S.SURFACE, S.HAIRLINE, 1.44),
+          ("簇编号", "$\\hat{c} \\in \\{1,\\ldots,K\\}$", _TINT_CLUSTER, _LINE_CLUSTER, 1.42)]),
+        ("PCA +\nK-means",
+         [("原始像素", "$x \\in \\mathbb{R}^{784}$", S.PANEL, S.HAIRLINE, 1.08),
+          ("PCA 降维", "$\\mathbb{R}^{784} \\to \\mathbb{R}^{10}$", S.SURFACE, S.HAIRLINE, 1.28),
+          ("K-means", None, _TINT_YELLOW, _LINE_YELLOW, 0.90),
+          ("簇编号", None, _TINT_CLUSTER, _LINE_CLUSTER, 0.78)]),
+        ("GMM",
+         [("原始像素", "$x \\in \\mathbb{R}^{784}$", S.PANEL, S.HAIRLINE, 1.18),
+          ("EM 估计高斯混合", "$\\sum \\pi_k \\mathcal{N}(x\\mid\\mu_k,\\Sigma_k)$", S.SURFACE, S.HAIRLINE, 1.92),
+          ("簇概率 /\n簇编号", None, _TINT_CLUSTER, _LINE_CLUSTER, 1.00)]),
     ]
-    cy0, ch, cgap = 2.04, 1.46, 0.15
-    for i, (head, step, trait) in enumerate(classics):
-        y = cy0 + i * (ch + cgap)
-        d.rect(s, lx, y, lw, ch, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
-        d.rect(s, lx, y, 0.09, ch, fill=S.CLASSICAL_DARK)
-        d.text(s, lx + 0.22, y + 0.10, lw - 0.34, 0.28, head, size=12.2, bold=True, color=S.INK)
-        d.text(s, lx + 0.22, y + 0.42, lw - 0.34, 0.48, step, size=10.3, color=S.BODY, line=1.22)
-        d.text(s, lx + 0.22, y + 0.92, lw - 0.34, 0.48, trait, size=10.0, color=S.SECONDARY, line=1.22)
+    ry0, rh, rgap = bt + 0.08, 1.08, 0.14
+    for idx, (tag, steps) in enumerate(rows):
+        ry = ry0 + idx * (rh + rgap)
+        d.rect(s, lx + 0.14, ry, lw - 0.28, rh, fill="#F8F9FB", line=S.HAIRLINE, radius=0.08, line_w=0.9)
+        d.box(s, lx + 0.24, ry + 0.16, 1.08, rh - 0.32, tag, fill="#4E5560", color="#FFFFFF", size=10.5, bold=True,
+              radius=0.14)
+        cx = lx + 1.44
+        gap_a = 0.16
+        for j, (tmain, tsub, tfill, tline, tw) in enumerate(steps):
+            d.box(s, cx, ry + 0.14, tw, rh - 0.28, tmain, fill=tfill, color=S.INK, size=9.6, bold=True,
+                  sub=tsub, sub_size=8.2, line=tline, radius=0.12)
+            if j < len(steps) - 1:
+                d.arrow(s, cx + tw + 0.02, ry + rh / 2, cx + tw + gap_a - 0.02, ry + rh / 2,
+                        color=S.SECONDARY, width=1.2)
+            cx += tw + gap_a
 
-    # Right column: Autoencoder hourglass diagram + 3 neural building blocks (x=6.38, w=6.30)
-    rx, rw = 6.38, CW - (6.38 - MX)
-    d.text(s, rx, 1.72, rw, 0.28, "二、自编码器（AE）：不靠标签学语义特征的核心引擎",
-           size=12.0, bold=True, color=S.DEEP)
-    d.rect(s, rx, 2.04, rw, 2.98, fill=S.SURFACE, line=S.DEEP, radius=0.05, line_w=1.0)
-    # Hourglass vector diagram inside top-right card
-    by_mid = 2.92
-    d.box(s, rx + 0.18, by_mid - 0.56, 0.94, 1.12, "原图 $x$", fill=S.PANEL, color=S.INK, size=11.5,
-          sub="784 维\n像素", sub_size=9.0, line=S.HAIRLINE)
-    d.arrow(s, rx + 1.14, by_mid, rx + 1.30, by_mid, color=S.DEEP, width=1.5)
-    d.box(s, rx + 1.32, by_mid - 0.44, 1.18, 0.88, "编码器 $f_\\theta$", fill="#EEF5FD", color=S.DEEP, size=11.0,
-          sub="784→500→\n2000 压缩", sub_size=8.8, line=S.DEEP)
-    d.arrow(s, rx + 2.52, by_mid, rx + 2.68, by_mid, color=S.DEEP, width=1.5)
-    d.box(s, rx + 2.70, by_mid - 0.30, 0.88, 0.60, "特征 $z$", fill="#DCEBFA", color=S.INK, size=11.5,
-          sub="仅 10 维", sub_size=8.8, line=S.DEEP, line_w=1.6)
-    d.arrow(s, rx + 3.60, by_mid, rx + 3.76, by_mid, color=S.DEEP, width=1.5)
-    d.box(s, rx + 3.78, by_mid - 0.44, 1.18, 0.88, "解码器 $g_\\varphi$", fill="#EEF5FD", color=S.DEEP, size=11.0,
-          sub="10→2000→\n784 还原", sub_size=8.8, line=S.DEEP)
-    d.arrow(s, rx + 4.98, by_mid, rx + 5.14, by_mid, color=S.DEEP, width=1.5)
-    d.box(s, rx + 5.16, by_mid - 0.56, 0.96, 1.12, "还原图 $\\hat{x}$", fill=S.PANEL, color=S.INK, size=11.5,
-          sub="784 维\n像素", sub_size=9.0, line=S.DEEP)
-    # Bottom reconstruction comparison U-connector + SSE pill
-    x_orig, x_rec, y_loop = rx + 0.65, rx + 5.64, 3.82
-    d.line(s, x_orig, by_mid + 0.58, x_orig, y_loop, color=S.DEEP, width=1.25, dash=True)
-    d.line(s, x_rec, by_mid + 0.58, x_rec, y_loop, color=S.DEEP, width=1.25, dash=True)
-    d.line(s, x_orig, y_loop, x_rec, y_loop, color=S.DEEP, width=1.25, dash=True)
-    d.box(s, rx + 1.48, y_loop - 0.17, 3.34, 0.34,
-          "最小化重构误差 $\\mathrm{SSE} = \\sum (x - \\hat{x})^2$",
-          fill=S.DEEP, color="#FFFFFF", size=10.2, bold=True, radius=0.45)
-    d.text(s, rx + 0.20, 4.10, rw - 0.40, 0.84,
-           [[("为什么能学出语义？", {"bold": True, "color": S.INK}),
-             ("中间“瓶颈”只有 10 个数，迫使网络扔掉无关噪点，只保留最关键形状（如领口、袖长）来画回原图。", {})],
-            [("如何衔接后文？", {"bold": True, "color": S.DEEP}),
-             ("在 $z$ 上直接跑 K-means 即 AE+K-means；后续 DEC、IDEC、VaDE 均以这套自编码器为共同起点。", {})]],
-           size=10.3, color=S.BODY, line=1.25, after=3)
+    # Right half: Plain-language key takeaways + 3 neural building blocks (x=7.30, w=5.38)
+    rx, rw = 7.30, CW - (7.30 - MX)
+    d.rect(s, rx, 1.74, rw, 2.12, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+    d.text(s, rx + 0.20, 1.83, rw - 0.40, 0.26, "一、三条传统基线的核心特点（一句话抓住）",
+           size=11.6, bold=True, color=S.CLASSICAL_DARK)
+    notes = [
+        ("K-means：", "选 $K$ 个中心、按最近距离归堆并求均值更新；极快且抗随机噪点，但平移即失效。"),
+        ("PCA + K-means：", "找方差最大的 10 条正交轴线性降维去噪；速度极快，但拉不开弯曲流形。"),
+        ("GMM (EM)：", "用 $K$ 团正态概率云给软归属概率；高维黑边像素零方差遇噪极易全簇塌缩。"),
+    ]
+    for i, (lead, body) in enumerate(notes):
+        ny = 2.16 + i * 0.54
+        d.text(s, rx + 0.20, ny, rw - 0.40, 0.50, [[(lead, {"bold": True, "color": S.INK}), (body, {})]],
+               size=10.0, color=S.BODY, line=1.22)
 
-    # Bottom right card: 3 neural building blocks (y=5.18, h=1.54 -> ends at 6.72 matching left!)
-    d.rect(s, rx, 5.18, rw, 1.54, fill=S.PANEL, line=S.HAIRLINE, radius=0.05, line_w=0.9)
-    d.text(s, rx + 0.20, 5.26, rw - 0.40, 0.28, "三、后文反复出现的三种神经网络“看图部件”速览",
-           size=11.5, bold=True, color=S.INK)
+    d.rect(s, rx, 3.98, rw, 2.82, fill=S.PANEL, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+    d.text(s, rx + 0.20, 4.08, rw - 0.40, 0.26, "二、后文 8 种深度模型用到的三种“看图部件”",
+           size=11.6, bold=True, color=S.INK)
     blocks = [
-        (S.DEEP, "MLP（全连接网络）", "把灰度图拉成 784 维向量逐层非线性变换；用于 MNIST / Fashion 的自编码器与 VaDE。"),
-        (S.CONTRASTIVE, "CNN（卷积网络）", "用 $3\\times 3$ 小窗口滑过整张图提取边缘与局部纹理；用于彩色 CIFAR-10 及对比学习。"),
-        (S.PRETRAINED, "ViT（视觉 Transformer）", "把图像切成小方块再做全局互相关注；用于外部预训练大模型 DINOv2 与 CLIP。"),
+        (S.DEEP, "MLP（全连接网络）", "把 $28\\times 28$ 灰度图拉平逐层非线性压缩；用于灰度图 AE、DEC、IDEC、VaDE。"),
+        (S.CONTRASTIVE, "CNN（卷积网络）", "用 $3\\times 3$ 窗口滑过图像抓边缘纹理；用于 CIFAR-10 自编码器及 SimCLR / CC。"),
+        (S.PRETRAINED, "ViT（视觉 Transformer）", "把图像切成小方块做全局互相关注；用于冻结外部预训练大模型 DINOv2 与 CLIP。"),
     ]
-    bw, bgap = (rw - 0.40 - 0.22) / 3, 0.11
     for i, (accent, btitle, bdesc) in enumerate(blocks):
-        bx = rx + 0.20 + i * (bw + bgap)
-        d.rect(s, bx, 5.58, bw, 1.02, fill=S.SURFACE, line=S.HAIRLINE, radius=0.06, line_w=0.8)
-        d.rect(s, bx, 5.58, bw, 0.06, fill=accent)
-        d.text(s, bx + 0.10, 5.69, bw - 0.20, 0.24, btitle, size=10.0, bold=True, color=accent)
-        d.text(s, bx + 0.10, 5.95, bw - 0.20, 0.60, bdesc, size=8.8, color=S.BODY, line=1.20)
+        by = 4.42 + i * 0.76
+        d.rect(s, rx + 0.16, by, rw - 0.32, 0.68, fill=S.SURFACE, line=S.HAIRLINE, radius=0.08, line_w=0.8)
+        d.rect(s, rx + 0.16, by, 0.08, 0.68, fill=accent)
+        d.text(s, rx + 0.34, by + 0.04, rw - 0.54, 0.22, btitle, size=10.0, bold=True, color=accent)
+        d.text(s, rx + 0.34, by + 0.26, rw - 0.54, 0.38, bdesc, size=8.8, color=S.BODY, line=1.14)
 
 
-def _flow_row(d, s, items, y, h=0.78, x0=None, gap=0.42, size=14):
-    """items: list of (label, sub, fill, width)."""
-    x = x0 if x0 is not None else MX
-    centers = []
-    for i, (label, sub, fill, w) in enumerate(items):
-        d.box(s, x, y, w, h, label, fill=fill, size=size, sub=sub, sub_size=11)
-        centers.append((x, x + w))
-        if i < len(items) - 1:
-            d.arrow(s, x + w + 0.04, y + h / 2, x + w + gap - 0.05, y + h / 2)
-        x += w + gap
-    return centers
+def s06e_ae_kmeans(d: Deck):
+    s = d.slide("S06e_ae_kmeans", SECTION["method"],
+                "1. AE + K-means：先用自编码器学语义特征，再离线聚类",
+                lede="不靠任何标签，迫使神经网络只用 10 个核心数字还原整张图像，学好表示后再交由 K-means 划簇。",
+                source="多阶段深度聚类基线：阶段①重构预训练编码器（CIFAR-10 换用 3 层卷积自编码器），阶段②冻结特征离线跑 K-means。")
+
+    # Left half: Plain-language intuition (x=0.65, w=4.95)
+    lx, lw = MX, 4.95
+    cards = [
+        (S.DEEP, "为什么不给标签也能学出语义？",
+         "图像原像素有 784 维，中间“瓶颈”潜变量 $z$ 被硬压到仅 **10 维**。网络背不下无关背景和噪点，只能被迫记住“袖长、领口、笔画”等决定长相的核心结构，才能画回像样的原图 $\\hat{x}$。"),
+        (S.DEEP, "两阶段完全解耦（先学后分）",
+         "• **阶段①（学表示）**：仅最小化每图平方重构误差 $\\mathcal{L}_{\\mathrm{rec}} = \\|x - \\hat{x}\\|_2^2$（$\\mathrm{SSE}$），训练对称编解码器。\n"
+         "• **阶段②（做聚类）**：训练完成后丢开解码器，把所有图编成 10 维向量 $z$，离线跑 20 次重启的 K-means 得簇编号。"),
+        (S.CLASSICAL_DARK, "在全篇中的定位与短板",
+         "它是后续 **DEC、IDEC、VaDE** 共同的预训练起点，稳定不易塌缩；短板是阶段①压根不知道后面要分簇，簇间边界偏松。"),
+    ]
+    cy = 1.74
+    hs = [1.50, 1.98, 1.32]
+    for (accent, head, body), ch in zip(cards, hs):
+        d.rect(s, lx, cy, lw, ch, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+        d.rect(s, lx, cy, 0.08, ch, fill=accent)
+        d.text(s, lx + 0.20, cy + 0.12, lw - 0.34, 0.28, head, size=12.5, bold=True, color=accent)
+        d.text(s, lx + 0.20, cy + 0.44, lw - 0.34, ch - 0.54, body, size=10.6, color=S.BODY, line=1.32, after=3)
+        cy += ch + 0.13
+
+    # Right half: Faithful Card 1 reproduction (x=5.82, w=6.86)
+    rx, rw = 5.82, CW - (5.82 - MX)
+    bt, bb = _arch_card(
+        d, s, rx, 1.74, rw, 5.06,
+        "1. AE + K-means（自编码器聚类）", S.DEEP,
+        subtitle="用自编码器学习低维表示，训练后在潜变量 $z$ 上用 K-means 聚类。",
+        footer="训练信号：重构误差 $\\mathcal{L}_{\\mathrm{rec}} = \\|x - \\hat{x}\\|_2^2$（每图像素平方和 $\\mathrm{SSE}$）",
+        footer_fill=_TINT_BLUE, footer_line=_LINE_BLUE,
+    )
+    # Input digit 3 on left
+    _digit_box(d, s, rx + 0.18, bt + 0.24, 1.06, 1.62, "digit3_input.png",
+               "输入", "输入图像\n$28\\times 28$ 灰度\n展平 784 维")
+    # Encoder container (middle top)
+    ex, ew = rx + 1.44, 3.92
+    d.arrow(s, rx + 1.26, bt + 0.64, ex - 0.02, bt + 0.42, color=S.DEEP, width=1.4)
+    d.rect(s, ex, bt + 0.04, ew, 0.78, fill=_TINT_BLUE, line=_LINE_BLUE, radius=0.10, line_w=1.1)
+    d.text(s, ex + 0.10, bt + 0.07, ew - 0.20, 0.22, "编码器 (Encoder)", size=9.8, bold=True, color=S.DEEP, align="c")
+    _layer_chain(d, s, ex + 0.12, bt + 0.33, ew - 0.24, 0.38, ["784", "500", "500", "2000", "10"], size=8.6)
+    # Latent z pill (middle center)
+    d.arrow(s, ex + ew / 2, bt + 0.84, ex + ew / 2, bt + 1.04, color=S.DEEP, width=1.4)
+    d.box(s, ex + 0.96, bt + 1.06, 2.00, 0.36, "潜变量 $z$（10 维）", fill=_TINT_LATENT, color=S.INK, size=10.2,
+          bold=True, line=_LINE_LATENT, radius=0.22)
+    # Decoder container (middle bottom)
+    d.arrow(s, ex + ew / 2, bt + 1.44, ex + ew / 2, bt + 1.64, color=S.DEEP, width=1.4)
+    d.rect(s, ex, bt + 1.66, ew, 0.78, fill=_TINT_BLUE, line=_LINE_BLUE, radius=0.10, line_w=1.1)
+    d.text(s, ex + 0.10, bt + 1.69, ew - 0.20, 0.22, "解码器 (Decoder)", size=9.8, bold=True, color=S.DEEP, align="c")
+    _layer_chain(d, s, ex + 0.12, bt + 1.95, ew - 0.24, 0.38, ["10", "2000", "500", "500", "784"], size=8.6)
+    # Output reconstructed digit 3 on right
+    ox = ex + ew + 0.20
+    d.arrow(s, ex + ew + 0.02, bt + 2.04, ox - 0.02, bt + 1.88, color=S.DEEP, width=1.4)
+    _digit_box(d, s, ox, bt + 0.86, 1.12, 1.56, "digit3_recon.png",
+               "输出", "重构图像 $\\hat{x}$\n$28\\times 28$", line=_LINE_BLUE)
+    # Dashed Stage 2 offline clustering box
+    sy = bt + 2.66
+    d.rect(s, rx + 0.18, sy, rw - 0.36, 0.84, fill="#FAF7FD", line=_LINE_CLUSTER, radius=0.10, line_w=1.1, dash=True)
+    d.text(s, rx + 0.28, sy + 0.10, 1.48, 0.64, "训练完成后\n（聚类阶段）", size=9.8, bold=True, color=S.INK,
+           align="c", anchor="m")
+    d.box(s, rx + 1.88, sy + 0.20, 1.24, 0.44, "$z$（10 维）", fill=_TINT_LATENT, color=S.INK, size=9.8, bold=True,
+          line=_LINE_LATENT, radius=0.18)
+    d.arrow(s, rx + 3.14, sy + 0.42, rx + 3.44, sy + 0.42, color=S.SECONDARY, width=1.4)
+    d.box(s, rx + 3.46, sy + 0.20, 1.24, 0.44, "K-means", fill=_TINT_YELLOW, color=S.INK, size=10.2, bold=True,
+          line=_LINE_YELLOW, radius=0.18)
+    d.arrow(s, rx + 4.72, sy + 0.42, rx + 5.02, sy + 0.42, color=S.SECONDARY, width=1.4)
+    d.box(s, rx + 5.04, sy + 0.20, 1.42, 0.44, "簇编号 $\\hat{c}$", fill=_TINT_CLUSTER, color=S.INK, size=10.2, bold=True,
+          line=_LINE_CLUSTER, radius=0.18)
 
 
 def s07_dec(d: Deck):
-    s = d.slide("S07_dec", SECTION["method"], "DEC：用自己最有把握的预测训练自己",
+    s = d.slide("S07_dec", SECTION["method"], "2. DEC：用自己最有把握的预测训练自己",
                 source="Xie, Girshick & Farhadi, Unsupervised Deep Embedding for Clustering Analysis, ICML 2016")
-    steps = [("① 算归属概率", "重尾 Student-$t$ 打分：$z$ 离中心 $\\mu$ 越近，概率 $q$ 越高", "dec_q"),
+    # Left half: 3-step formulas + intuitive squaring box (x=0.65, w=5.85)
+    steps = [("① 算归属概率", "重尾 Student-$t$ 打分：$z$ 离中心 $\\mu$ 越近，$q$ 越高", "dec_q"),
              ("② 造锐化目标", "把 $q$ 平方放大把握；除簇大小 $f$ 防止大簇吞小簇", "dec_p"),
-             ("③ 自己教自己", "最小化分布差距 $\\mathrm{KL}(P \\| Q)$（0 为完全一致），逼 $Q$ 靠向 $P$", "dec_loss")]
-    y = 1.62
+             ("③ 自己教自己", "最小化 $\\mathrm{KL}(P \\| Q)$（0 为完全一致），逼 $Q$ 靠向 $P$", "dec_loss")]
+    y = 1.56
     for title, desc, eq in steps:
-        d.text(s, MX, y, 1.75, 0.36, title, size=16, bold=True, color=S.INK)
-        d.text(s, MX + 1.80, y + 0.03, 5.25, 0.36, desc, size=12.6, color=S.SECONDARY)
-        _, eh = d.equation(s, eq, MX + 1.80, y + 0.42, scale=0.70)
-        y += 0.42 + eh + 0.24
-    # Concrete intuitive numeric illustration of squaring/sharpening
-    d.rect(s, MX, 5.38, 7.05, 1.40, fill=S.PANEL, radius=0.08)
-    d.text(s, MX + 0.22, 5.48, 6.65, 0.30, "直觉小例子：为什么“平方”有效？（数学示意，设两簇等大）",
-           size=12.8, bold=True, color=S.DEEP)
-    d.text(s, MX + 0.22, 5.82, 6.65, 0.90,
+        d.text(s, MX, y, 1.58, 0.34, title, size=14.8, bold=True, color=S.INK)
+        d.text(s, MX + 1.62, y + 0.03, 4.35, 0.34, desc, size=11.4, color=S.SECONDARY)
+        _, eh = d.equation(s, eq, MX + 1.62, y + 0.40, scale=0.64, max_w=4.30)
+        y += 0.40 + eh + 0.24
+    d.rect(s, MX, 5.34, 5.95, 1.46, fill=S.PANEL, radius=0.08)
+    d.text(s, MX + 0.20, 5.44, 5.55, 0.28, "直觉小例子：为什么“平方”有效？（数学示意，设两簇等大）",
+           size=11.8, bold=True, color=S.DEEP)
+    d.text(s, MX + 0.20, 5.76, 5.55, 0.96,
            "原归属概率 $q = [0.70, 0.30]$  →  平方再归一得目标 $p = [0.84, 0.16]$\n"
-           "本来较像第 1 类，就被推得更笃定——像“强者愈强”，把松散的簇往中心压紧。\n"
-           "（选用重尾 Student-$t$ 而非高斯核，是因为它对远处离群点衰减更柔和、不易被拉偏。）",
-           size=11.8, color=S.BODY, line=1.34)
-    # Right: real two-stage DEC neural network architecture
-    d.text(s, 7.92, 1.48, 4.76, 0.28, "DEC 网络架构（阶段① AE 预训练 → 阶段② 弃解码器自训练）",
-           size=11.5, bold=True, color=S.DEEP)
-    cx = 10.62
-    d.box(s, cx - 1.25, 1.82, 2.50, 0.50, "输入图像 $x$", fill=S.PANEL, size=12.5,
-          sub="784 维灰度 / CIFAR $3\\times 32^2$", sub_size=9.5)
-    d.arrow(s, cx, 2.34, cx, 2.54)
-    # Encoder container with exact layers
-    d.rect(s, cx - 1.52, 2.56, 3.04, 1.12, fill="#EEF5FD", line=S.DEEP, radius=0.08, line_w=1.25)
-    d.text(s, cx - 1.44, 2.61, 2.88, 0.26, "编码器 $f_\\theta$（联合微调）",
-           size=11, bold=True, color=S.DEEP, align="c")
-    d.box(s, cx - 1.38, 2.91, 2.76, 0.31, "MLP: 784 → 500 → 500 → 2000 → 10", fill=S.SURFACE,
-          color=S.INK, size=9.5, bold=True, line=S.HAIRLINE, radius=0.14)
-    d.box(s, cx - 1.38, 3.28, 2.76, 0.31, "CIFAR: Conv 32→64→128 → FC(10)", fill=S.SURFACE,
-          color=S.SECONDARY, size=9.2, bold=False, line=S.HAIRLINE, radius=0.14)
-    d.arrow(s, cx, 3.70, cx, 3.92)
-    # Bottleneck z + dashed discarded decoder on left
-    d.box(s, cx - 0.86, 3.94, 1.72, 0.44, "隐特征 $z \\in \\mathbb{R}^{10}$", fill="#DCEBFA", color=S.INK,
-          size=12, bold=True, line=S.DEEP, line_w=1.5)
-    d.line(s, cx - 0.88, 4.16, 9.48, 4.16, color=S.MUTED, width=1.25, arrow=True, dash=True)
-    d.box(s, 7.92, 3.80, 1.52, 0.72, "对称解码器", fill=S.SURFACE, color=S.SECONDARY, size=10.5,
-          sub="仅预训练用\n阶段②丢弃", sub_size=8.8, line=S.MUTED, dash=True)
-    # Clustering layer: learnable centers + Q + P
-    d.arrow(s, cx, 4.40, cx, 4.66)
-    d.box(s, 7.92, 4.68, 1.56, 0.56, "簇中心 $\\{\\mu_k\\}$", fill="#EEF5FD", color=S.DEEP, size=10.5,
-          sub="$K\\times 10$ · K-means 初始化", sub_size=8.5, line=S.DEEP)
-    d.arrow(s, 9.50, 4.96, cx - 0.88, 4.96, color=S.DEEP, width=1.5)
-    d.box(s, cx - 0.86, 4.68, 1.72, 0.56, "软分配 $Q$", fill=S.PANEL, size=11.5,
-          sub="Student-$t$ 核", sub_size=9.5, line=S.HAIRLINE)
-    d.arrow(s, cx, 5.26, cx, 5.56)
-    d.text(s, cx + 0.08, 5.28, 1.35, 0.26, "平方、按簇归一", size=9.2, color=S.SECONDARY)
-    d.box(s, cx - 0.86, 5.58, 1.72, 0.50, "锐化目标 $P$", fill=S.PANEL, size=11.5,
-          sub="高置信目标分布", sub_size=9.5, line=S.DEEP)
-    # KL feedback loop to encoder & centers
-    d.path(s, [(cx + 0.88, 5.83), (12.56, 5.83), (12.56, 3.12), (cx + 1.54, 3.12)], color=S.DEEP, width=1.8)
-    d.line(s, cx + 0.88, 4.96, 12.56, 4.96, color=S.DEEP, width=1.2, dash=True)
-    d.box(s, 11.56, 4.02, 1.12, 0.56, "$\\mathrm{KL}(P \\| Q)$", fill=S.DEEP, color="#FFFFFF", size=10.5,
-          sub="反向更新", sub_size=8.8, sub_color="#E3EEFB", radius=0.14)
-    d.text(s, 7.92, 6.26, 4.76, 0.48, "训练全程不读标签；簇分配变化 $< 0.1\\%$ 时早停。", size=12,
-           color=S.SECONDARY, line=1.35)
+           "本来较像第 1 簇就被推得更笃定——像“强者愈强”，把松散的簇压紧。\n"
+           "（重尾 Student-$t$ 对远处离群点衰减更缓，不易被个别异常图拉偏。）",
+           size=10.8, color=S.BODY, line=1.34)
+
+    # Right half: Faithful Card 2 reproduction (x=6.80, w=5.88)
+    rx, rw = 6.80, CW - (6.80 - MX)
+    bt, bb = _arch_card(
+        d, s, rx, 1.46, rw, 5.34,
+        "2. DEC（深度嵌入聚类）", S.DEEP,
+        subtitle="利用预训练编码器得潜变量，通过 Student-$t$ 软分配与 $\\mathrm{KL}$ 损失联合优化。",
+        footer="无解码器，仅联合优化聚类（簇变化 $< 0.1\\%$ 早停）",
+        footer_fill=_TINT_BLUE, footer_line=_LINE_BLUE,
+    )
+    # Top row: Input 3 -> Pretrained Encoder -> right Output column
+    _digit_box(d, s, rx + 0.12, bt + 0.02, 0.92, 1.32, "digit3_input.png",
+               "输入", "$28\\times 28$\n784 维", img_side=0.48)
+    ex, ew = rx + 1.16, 3.54
+    d.arrow(s, rx + 1.06, bt + 0.52, ex - 0.02, bt + 0.40, color=S.DEEP, width=1.3)
+    d.rect(s, ex, bt + 0.02, ew, 0.72, fill=_TINT_BLUE, line=_LINE_BLUE, radius=0.10, line_w=1.1)
+    d.text(s, ex + 0.08, bt + 0.04, ew - 0.16, 0.22, "预训练编码器（微调时继续更新）",
+           size=9.2, bold=True, color=S.DEEP, align="c")
+    _layer_chain(d, s, ex + 0.08, bt + 0.28, ew - 0.16, 0.36, ["784", "500", "500", "2000", "10"], size=8.0, gap=0.13)
+
+    # Output box on far right
+    ox, ow = rx + rw - 1.06, 0.94
+    d.box(s, ox, bt + 0.06, ow, 1.44, "输出", fill="#F7F7F9", color=S.INK, size=10.0, bold=True,
+          sub="簇概率\n$q_{ij}$\n/\n簇编号", sub_size=8.6, line=S.HAIRLINE, radius=0.10)
+
+    # Vertical center pipeline: z -> Student-t Q (with Centers on left) -> Target P -> KL -> Backprop
+    cx = ex + ew / 2
+    d.arrow(s, cx, bt + 0.76, cx, bt + 0.90, color=S.DEEP, width=1.3)
+    d.box(s, cx - 0.95, bt + 0.92, 1.90, 0.32, "潜变量 $z$（10 维）", fill=_TINT_LATENT, color=S.INK,
+          size=9.4, bold=True, line=_LINE_LATENT, radius=0.22)
+    d.arrow(s, cx, bt + 1.26, cx, bt + 1.40, color=S.DEEP, width=1.3)
+
+    # Cluster centers on left + Student-t Q box
+    d.box(s, rx + 0.12, bt + 1.42, 1.18, 0.68, "簇中心", fill=_TINT_BLUE, color=S.DEEP, size=9.2, bold=True,
+          sub="$\\{\\mu_1,\\ldots,\\mu_K\\}$\n$K$ 个 · 10 维", sub_size=8.0, line=_LINE_BLUE, radius=0.10)
+    qx, qw = rx + 1.44, 3.22
+    d.arrow(s, rx + 1.32, bt + 1.76, qx - 0.02, bt + 1.76, color=S.DEEP, width=1.3)
+    d.box(s, qx, bt + 1.42, qw, 0.60, "Student-$t$ 软分配 $q_{ij}$", fill=_TINT_BLUE, color=S.INK, size=9.6, bold=True,
+          sub="$q_{ij} = (1 + \\|z_i - \\mu_j\\|^2 / \\alpha)^{-(\\alpha+1)/2} / Z_i$", sub_size=8.0,
+          line=_LINE_BLUE, radius=0.10)
+    # Arrow from Student-t Q rightwards to Output box
+    d.path(s, [(qx + qw + 0.02, bt + 1.72), (ox + ow / 2, bt + 1.72), (ox + ow / 2, bt + 1.52)],
+           color=S.SECONDARY, width=1.2)
+
+    # Target P box
+    d.arrow(s, qx + qw / 2, bt + 2.04, qx + qw / 2, bt + 2.18, color=S.DEEP, width=1.3)
+    d.box(s, qx, bt + 2.20, qw, 0.54, "目标分布 $p_{ij}$（平方锐化 · 冻结）", fill=_TINT_BLUE, color=S.INK, size=9.2,
+          bold=True, sub="$p_{ij} = (q_{ij}^2 / f_j) / \\sum_k (q_{ik}^2 / f_k),\\; f_j = \\sum_i q_{ij}$",
+          sub_size=8.0, line=_LINE_BLUE, radius=0.10)
+
+    # KL loss box (rose)
+    d.arrow(s, qx + qw / 2, bt + 2.76, qx + qw / 2, bt + 2.88, color=S.DEEP, width=1.3)
+    d.box(s, qx + 0.24, bt + 2.90, qw - 0.48, 0.40, "$\\mathrm{KL}(P \\| Q)$ 损失：$\\mathcal{L} = \\mathrm{KL}(P \\| Q)$",
+          fill=_TINT_ROSE, color=S.INK, size=9.4, bold=True, line=_LINE_ROSE, radius=0.12)
+
+    # Backprop box (lavender) + feedback arrow curving back up to Encoder & Centers
+    d.arrow(s, qx + qw / 2, bt + 3.32, qx + qw / 2, bt + 3.44, color=_LINE_PURPLE, width=1.3)
+    d.box(s, qx - 0.24, bt + 3.46, qw + 0.48, 0.36, "反向更新编码器与簇中心 $\\{\\mu_1,\\ldots,\\mu_K\\}$",
+          fill=_TINT_CLUSTER, color=S.INK, size=9.0, bold=True, line=_LINE_CLUSTER, radius=0.16)
+    # Feedback arrow up left margin to Centers
+    d.path(s, [(qx - 0.26, bt + 3.64), (rx + 0.68, bt + 3.64), (rx + 0.68, bt + 2.12)],
+           color=_LINE_PURPLE, width=1.3)
 
 
 def s08_idec(d: Deck):
-    s = d.slide("S08_idec", SECTION["method"], "IDEC：保留解码器，防止表示被聚类目标拉坏",
+    s = d.slide("S08_idec", SECTION["method"], "3. IDEC：保留解码器，防止表示被聚类目标拉坏",
                 source="Guo et al., Improved Deep Embedded Clustering with Local Structure Preservation, IJCAI 2017")
-    d.equation(s, "idec_loss", MX, 1.75, scale=0.88)
-    d.text(s, MX, 2.58, 5.55, 2.1,
+    # Left half: formula + tug-of-war + conversion box (x=0.65, w=5.35)
+    d.equation(s, "idec_loss", MX, 1.66, scale=0.84, max_w=5.25)
+    d.text(s, MX, 2.52, 5.35, 2.15,
            "只用 $\\mathrm{KL}$ 自训练时，早期分错的样本会被越拉越偏，隐空间容易被扭曲。\n"
            "**可以想成一场拔河：**聚类项 $\\mathrm{KL}$ 拼命把同类往中心压紧；**重构项拉住编码器，要求 $z$ 仍能画回原图**，系数 $\\lambda$ 控制两者的比重。",
-           size=15, color=S.BODY, line=1.5, after=10)
-    d.rect(s, MX, 4.78, 5.55, 1.32, fill=S.PANEL, radius=0.08)
-    d.text(s, MX + 0.20, 4.86, 5.15, 1.16,
+           size=14.6, color=S.BODY, line=1.48, after=10)
+    d.rect(s, MX, 4.78, 5.35, 1.48, fill=S.PANEL, radius=0.08)
+    d.text(s, MX + 0.20, 4.86, 4.95, 1.32,
            "权重换算说明：本文的 $\\lambda$ 乘在每张图所有像素的平方误差和（$\\mathrm{SSE}$）上；原论文把 $\\gamma$ 乘在聚类项上、重构误差按像素取平均（$\\mathrm{MSE} = \\mathrm{SSE}/D$），两者严格等价换算为 $\\lambda = 1 / (\\gamma D)$，$D$ 为像素维数。",
-           size=11.4, color=S.SECONDARY, line=1.38, anchor="m")
-    # Right: real hourglass dual-branch architecture
-    x0 = 6.42
-    d.text(s, x0, 1.52, 6.26, 0.28, "IDEC 对称自编码器 + 双分支联合优化架构", size=12, bold=True, color=S.DEEP)
-    d.box(s, x0, 3.04, 0.90, 0.80, "图像 $x$", fill=S.PANEL, size=12.5, sub="$784$ /\n$3\\times 32^2$", sub_size=9.2)
-    d.arrow(s, x0 + 0.92, 3.44, x0 + 1.12, 3.44)
-    # Encoder block
-    d.rect(s, x0 + 1.14, 2.66, 1.54, 1.56, fill="#EEF5FD", line=S.DEEP, radius=0.08, line_w=1.25)
-    d.text(s, x0 + 1.18, 2.72, 1.46, 0.26, "编码器 $f_\\theta$",
-           size=11.5, bold=True, color=S.DEEP, align="c")
-    d.box(s, x0 + 1.24, 3.02, 1.34, 0.34, "784→500→500", fill=S.SURFACE, color=S.INK, size=8.8, bold=True,
-          line=S.HAIRLINE, radius=0.14)
-    d.box(s, x0 + 1.24, 3.41, 1.34, 0.32, "→2000 (ReLU)", fill=S.SURFACE, color=S.INK, size=8.8, bold=False,
-          line=S.HAIRLINE, radius=0.14)
-    d.box(s, x0 + 1.24, 3.79, 1.34, 0.32, "CIFAR: Conv×3", fill=S.SURFACE, color=S.SECONDARY, size=8.5,
-          bold=False, line=S.HAIRLINE, radius=0.14)
-    d.arrow(s, x0 + 2.70, 3.44, x0 + 2.90, 3.44)
-    # Bottleneck z
-    d.box(s, x0 + 2.92, 3.04, 0.78, 0.80, "特征 $z$", fill="#DCEBFA", color=S.INK, size=12, bold=True,
-          sub="10 维", sub_size=9.5, line=S.DEEP, line_w=1.6)
-    # Split to two branches
-    d.path(s, [(x0 + 3.72, 3.26), (x0 + 3.90, 3.26), (x0 + 3.90, 2.34), (x0 + 4.06, 2.34)], color=S.DEEP, width=1.6)
-    d.path(s, [(x0 + 3.72, 3.62), (x0 + 3.90, 3.62), (x0 + 3.90, 4.44), (x0 + 4.06, 4.44)], color=S.DEEP, width=1.6)
-    # Upper branch: Clustering (KL)
-    d.box(s, x0 + 4.08, 1.94, 1.18, 0.80, "软分配 $Q$", fill=S.PANEL, size=11.5,
-          sub="Student-$t$\n+ 簇中心 $\\{\\mu_k\\}$", sub_size=8.8, line=S.DEEP)
-    d.arrow(s, x0 + 5.28, 2.34, x0 + 5.42, 2.34, color=S.DEEP, width=1.5)
-    d.box(s, x0 + 5.44, 1.98, 0.82, 0.72, "$\\mathrm{KL}(P \\| Q)$", fill=S.DEEP, color="#FFFFFF", size=10,
-          sub="压紧簇", sub_size=8.8, sub_color="#E3EEFB")
-    # Lower branch: Reconstruction (retained in IDEC, dropped in DEC)
-    d.rect(s, x0 + 3.98, 3.76, 2.30, 1.66, fill="#FAFBFD", line=S.DEEP, radius=0.08, line_w=1.2, dash=True)
-    d.box(s, x0 + 4.08, 3.90, 1.18, 1.06, "解码器 $g_\\varphi$", fill="#EEF5FD", color=S.INK, size=11.5,
-          sub="2000→500→\n500→784\nSigmoid", sub_size=8.4, line=S.DEEP)
-    d.arrow(s, x0 + 5.28, 4.43, x0 + 5.42, 4.43, color=S.DEEP, width=1.5)
-    d.box(s, x0 + 5.44, 3.98, 0.76, 0.90, "还原 $\\hat{x}$", fill=S.PANEL, color=S.INK, size=10.5,
-          sub="$\\lambda \\cdot \\mathrm{SSE}$\n保细节", sub_size=8.8, sub_color=S.DEEP, line=S.DEEP)
-    d.text(s, x0 + 4.02, 5.06, 2.22, 0.30, "IDEC 保留重构；DEC ($\\lambda = 0$) 丢弃", size=9.2, bold=True,
-           color=S.DEEP, align="c")
-    d.text(s, x0, 5.78, 6.26, 0.55,
-           "DEC 是 $\\lambda = 0$ 的特例：解码器只在预训练时用一次，微调时直接丢弃。",
-           size=13.5, color=S.BODY, line=1.35)
+           size=11.2, color=S.SECONDARY, line=1.38, anchor="m")
+
+    # Right half: Faithful Card 3 reproduction (x=6.24, w=6.44)
+    rx, rw = 6.24, CW - (6.24 - MX)
+    bt, bb = _arch_card(
+        d, s, rx, 1.46, rw, 5.34,
+        "3. IDEC（改进型深度嵌入聚类）", S.DEEP,
+        subtitle="在 DEC 基础上加入解码器的重构约束，同时优化聚类和表示学习。",
+        footer="保留解码器保护局部结构；DEC 为 $\\lambda = 0$ 的特例",
+        footer_fill=_TINT_BLUE, footer_line=_LINE_BLUE,
+    )
+    # Top row: Input 3 -> Encoder -> Output
+    _digit_box(d, s, rx + 0.14, bt + 0.02, 0.94, 1.32, "digit3_input.png",
+               "输入", "$28\\times 28$\n784 维", img_side=0.48)
+    ex, ew = rx + 1.24, 3.88
+    d.arrow(s, rx + 1.10, bt + 0.54, ex - 0.02, bt + 0.42, color=S.DEEP, width=1.3)
+    d.rect(s, ex, bt + 0.02, ew, 0.74, fill=_TINT_BLUE, line=_LINE_BLUE, radius=0.10, line_w=1.1)
+    d.text(s, ex + 0.10, bt + 0.04, ew - 0.20, 0.22, "编码器 (Encoder)", size=9.6, bold=True, color=S.DEEP, align="c")
+    _layer_chain(d, s, ex + 0.10, bt + 0.29, ew - 0.20, 0.36, ["784", "500", "500", "2000", "10"], size=8.4)
+
+    ox, ow = rx + rw - 1.10, 0.96
+    d.box(s, ox, bt + 0.04, ow, 1.32, "输出", fill="#F7F7F9", color=S.INK, size=10.0, bold=True,
+          sub="簇概率\n$q_{ij}$\n/\n簇编号", sub_size=8.6, line=S.HAIRLINE, radius=0.10)
+
+    # Latent z bottleneck
+    cx = ex + ew / 2
+    d.arrow(s, cx, bt + 0.78, cx, bt + 0.92, color=S.DEEP, width=1.3)
+    d.box(s, cx - 1.00, bt + 0.94, 2.00, 0.34, "潜变量 $z$（10 维）", fill=_TINT_LATENT, color=S.INK,
+          size=9.8, bold=True, line=_LINE_LATENT, radius=0.22)
+
+    # Fork from z to Branch A (DEC head) and Branch B (Decoder) with crisp T-junction arrows
+    by = bt + 1.52
+    bh = 1.62
+    bw_a, bw_b = 2.66, 3.20
+    bx_a, bx_b = rx + 0.18, rx + 0.18 + bw_a + 0.22
+    ymid_t = bt + 1.38
+    d.line(s, cx, bt + 1.28, cx, ymid_t, color=S.DEEP, width=1.3)
+    d.line(s, bx_a + bw_a / 2, ymid_t, bx_b + bw_b / 2, ymid_t, color=S.DEEP, width=1.3)
+    d.arrow(s, bx_a + bw_a / 2, ymid_t, bx_a + bw_a / 2, by - 0.02, color=S.DEEP, width=1.3)
+    d.arrow(s, bx_b + bw_b / 2, ymid_t, bx_b + bw_b / 2, by - 0.02, color=S.DEEP, width=1.3)
+
+    # Branch A: Clustering head (DEC)
+    d.rect(s, bx_a, by, bw_a, bh, fill="#FAF7FD", line=_LINE_PURPLE, radius=0.08, line_w=1.1)
+    d.text(s, bx_a + 0.10, by + 0.06, bw_a - 0.20, 0.26, "A. 聚类头 (DEC)", size=10.0, bold=True, color=S.INK, align="c")
+    d.text(s, bx_a + 0.12, by + 0.34, bw_a - 0.24, 0.48, "$q_{ij}$（Student-$t$ 软分配）\n$p_{ij}$（平方锐化目标分布）",
+           size=8.8, color=S.BODY, align="c", line=1.22)
+    d.box(s, bx_a + 0.22, by + 0.90, bw_a - 0.44, 0.58, "KL 损失", fill=_TINT_ROSE, color=S.INK, size=9.6, bold=True,
+          sub="$\\mathrm{KL}(P \\| Q)$", sub_size=9.2, line=_LINE_ROSE, radius=0.14)
+
+    # Branch B: Decoder (Reconstruction)
+    d.rect(s, bx_b, by, bw_b, bh, fill="#FAF7FD", line=_LINE_PURPLE, radius=0.08, line_w=1.1)
+    d.text(s, bx_b + 0.10, by + 0.06, bw_b - 0.20, 0.26, "B. 解码器 (重构)", size=10.0, bold=True, color=S.INK, align="c")
+    _layer_chain(d, s, bx_b + 0.10, by + 0.36, bw_b - 0.20, 0.36, ["10", "2000", "500", "500", "784"], size=8.0, gap=0.09)
+    d.box(s, bx_b + 0.22, by + 0.90, bw_b - 0.44, 0.58, "重构损失", fill=_TINT_ROSE, color=S.INK, size=9.6, bold=True,
+          sub="$\\mathcal{L}_{\\mathrm{rec}} = \\|x - \\hat{x}\\|_2^2$", sub_size=9.0, line=_LINE_ROSE, radius=0.14)
+
+    # Merge into Total Loss bar with crisp inverted T-junction + single vertical arrow
+    ly = by + bh + 0.26
+    ymid_b = by + bh + 0.11
+    d.line(s, bx_a + bw_a / 2, by + bh + 0.01, bx_a + bw_a / 2, ymid_b, color=S.SECONDARY, width=1.3)
+    d.line(s, bx_b + bw_b / 2, by + bh + 0.01, bx_b + bw_b / 2, ymid_b, color=S.SECONDARY, width=1.3)
+    d.line(s, bx_a + bw_a / 2, ymid_b, bx_b + bw_b / 2, ymid_b, color=S.SECONDARY, width=1.3)
+    d.arrow(s, cx, ymid_b, cx, ly - 0.02, color=S.SECONDARY, width=1.3)
+    d.box(s, rx + 0.72, ly, rw - 1.44, 0.44, "总损失：$\\mathcal{L} = \\mathrm{KL}(P \\| Q) + \\lambda \\cdot \\mathcal{L}_{\\mathrm{rec}}$",
+          fill=_TINT_ROSE, color=S.INK, size=10.2, bold=True, line=_LINE_ROSE, radius=0.14)
 
 
 def s09_vade(d: Deck):
-    s = d.slide("S09_vade", SECTION["method"], "VaDE：把高斯混合模型搬进隐空间",
+    s = d.slide("S09_vade", SECTION["method"], "4. VaDE：把高斯混合模型搬进隐空间",
                 source="Jiang et al., Variational Deep Embedding, IJCAI 2017 · 本项目实现中重构项采用每图平方误差（SSE），非 Bernoulli 交叉熵。")
-    d.text(s, MX, 1.52, 6.5, 0.28, "生成过程（模型怎么“想象”出一张图）", size=12.5, color=S.SECONDARY)
-    d.equation(s, "vade_gen", MX, 1.82, scale=0.76)
-    d.text(s, MX, 2.34, 6.6, 0.30, "① 按比例 $\\pi$ 抽潜簇 $c$  →  ② 在该簇正态云抽特征 $z$  →  ③ 解码画成图 $x$",
-           size=11.8, bold=True, color=S.GENERATIVE)
-    d.text(s, MX, 2.74, 6.5, 0.28, "训练目标（证据下界 ELBO）", size=12.5, color=S.SECONDARY)
-    d.equation(s, "vade_elbo", MX, 3.04, scale=0.76)
-    d.text(s, MX, 3.58, 6.6, 0.30, "直觉：既要“还原得像原图”（前项 $\\mathrm{SSE}$），又要“特征贴合高斯混合云”（后项 $\\mathrm{KL}$）。",
-           size=11.8, color=S.BODY)
-    # Real VaDE variational architecture diagram
-    d.text(s, MX, 4.08, 6.55, 0.26, "VaDE 变分编码器 + 隐空间 GMM 先验网络架构",
-           size=11.5, bold=True, color=S.GENERATIVE)
-    # GMM Prior sitting cleanly above z
-    d.rect(s, MX + 2.88, 4.40, 2.08, 0.56, fill="#F3E6F1", line=S.GENERATIVE, radius=0.08, line_w=1.4)
-    d.text(s, MX + 2.94, 4.40, 1.96, 0.56,
-           [[("可学习 GMM 先验", {"bold": True, "size": 11, "color": S.GENERATIVE})],
-            "$\\pi_c, \\mu_c, \\sigma_c^2$（$K=10$ 团高斯云）"],
-           size=8.8, color=S.SECONDARY, align="c", anchor="m", line=1.12)
-    d.line(s, MX + 3.92, 4.98, MX + 3.92, 5.28, color=S.GENERATIVE, width=1.6, arrow=True)
-    d.text(s, MX + 4.02, 5.00, 1.65, 0.26, "$\\mathrm{KL}$ 正则 & 后验 $\\gamma_c$",
-           size=9.2, bold=True, color=S.GENERATIVE)
-    # Main horizontal encoder -> (mu, logvar) -> reparam z -> decoder -> x_hat
-    ym = 5.66
-    d.box(s, MX, ym - 0.34, 0.68, 0.68, "图 $x$", fill=S.PANEL, size=11.5, sub="784", sub_size=9)
-    d.arrow(s, MX + 0.70, ym, MX + 0.84, ym)
-    d.box(s, MX + 0.86, ym - 0.44, 1.18, 0.88, "编码器", fill="#F7ECF5", color=S.INK, size=11.5,
-          sub="784→500→\n500→2000\n(CIFAR Conv)", sub_size=8.2, line=S.GENERATIVE)
-    # Fork to mu & logvar heads
-    d.path(s, [(MX + 2.06, ym - 0.14), (MX + 2.18, ym - 0.14), (MX + 2.18, ym - 0.28), (MX + 2.28, ym - 0.28)],
-           color=S.GENERATIVE, width=1.4)
-    d.path(s, [(MX + 2.06, ym + 0.14), (MX + 2.18, ym + 0.14), (MX + 2.18, ym + 0.28), (MX + 2.28, ym + 0.28)],
-           color=S.GENERATIVE, width=1.4)
-    d.box(s, MX + 2.30, ym - 0.48, 0.76, 0.40, "均值 $\\mu$", fill=S.SURFACE, color=S.INK, size=10,
-          sub="10d", sub_size=8.2, line=S.GENERATIVE)
-    d.box(s, MX + 2.30, ym + 0.08, 0.76, 0.40, "$\\log \\sigma^2$", fill=S.SURFACE, color=S.INK, size=10,
-          sub="10d", sub_size=8.2, line=S.GENERATIVE)
-    # Merge into reparameterized z
-    d.path(s, [(MX + 3.08, ym - 0.28), (MX + 3.22, ym - 0.28), (MX + 3.22, ym - 0.10), (MX + 3.34, ym - 0.10)],
-           color=S.GENERATIVE, width=1.4)
-    d.path(s, [(MX + 3.08, ym + 0.28), (MX + 3.22, ym + 0.28), (MX + 3.22, ym + 0.10), (MX + 3.34, ym + 0.10)],
-           color=S.GENERATIVE, width=1.4)
-    d.box(s, MX + 3.36, ym - 0.36, 1.12, 0.72, "$z = \\mu + \\sigma \\odot \\varepsilon$", fill="#F3E6F1", color=S.INK, size=10.5, bold=True,
-          sub="重参数采样 10d", sub_size=8.5, line=S.GENERATIVE, line_w=1.6)
-    d.arrow(s, MX + 4.50, ym, MX + 4.66, ym, color=S.GENERATIVE, width=1.5)
-    d.box(s, MX + 4.68, ym - 0.44, 1.14, 0.88, "对称解码器", fill="#F7ECF5", color=S.INK, size=11,
-          sub="10→2000→\n500→784\nSigmoid", sub_size=8.2, line=S.GENERATIVE)
-    d.arrow(s, MX + 5.84, ym, MX + 5.96, ym, color=S.GENERATIVE, width=1.5)
-    d.box(s, MX + 5.98, ym - 0.34, 0.64, 0.68, "$\\hat{x}$", fill=S.PANEL, size=12, sub="$\\mathrm{SSE}$", sub_size=9, line=S.GENERATIVE)
-    d.text(s, MX, 6.28, 6.62, 0.45,
-           "推断：由编码器得 $\\mu$ 及每簇后验 $\\gamma_c$ 定簇编号；生成：从 GMM 抽 $z$ 经解码器画图。",
-           size=11.5, color=S.SECONDARY, line=1.35)
-    # comparison on the right
-    x0 = 7.62
-    rows = [("与 K-means 相比", "每个簇拥有各自的方差和先验比例 $\\pi_c$，是一团“概率云”，而不只是一个孤立中心点；还能直接抽样画出新图。"),
-            ("与像素空间 GMM 相比", "先用神经网络降到 10 维再拟合高斯混合，彻底避开 784 维原始像素协方差矩阵难以估计的难题。"),
-            ("为什么需要重参数 $z = \\mu + \\sigma \\odot \\varepsilon$？", "直接随机抽样没法对参数求导；把随机性剥离成外部标准噪声 $\\varepsilon \\sim \\mathcal{N}(0, I)$ 后，整张网络就能端到端反向传播训练。")]
+
+    # Left half: Faithful Card 4 reproduction (x=0.65, w=6.60)
+    lx, lw = MX, 6.60
+    bt, bb = _arch_card(
+        d, s, lx, 1.46, lw, 5.34,
+        "4. VaDE（变分深度嵌入）", S.GENERATIVE,
+        subtitle="将聚类建模为隐空间的高斯混合模型（GMM），通过变分自编码器联合学习表示、生成与聚类。",
+        footer="优化目标：$\\mathcal{L}_{\\mathrm{ELBO}} = \\mathbb{E}_{q(z,c\\mid x)}[\\log p(x \\mid z)] - \\mathrm{KL}(q(z,c\\mid x)\\,\\|\\,p(z,c))$",
+        footer_fill=_TINT_PURPLE, footer_line=_LINE_PURPLE,
+    )
+    # Input digit 3 -> Variational Encoder -> (mu, logvar)
+    _digit_box(d, s, lx + 0.14, bt + 0.04, 0.92, 1.36, "digit3_input.png",
+               "输入", "$28\\times 28$\n784 维", img_side=0.48)
+    d.arrow(s, lx + 1.08, bt + 0.50, lx + 1.24, bt + 0.50, color=S.GENERATIVE, width=1.3)
+    d.box(s, lx + 1.26, bt + 0.06, 1.38, 0.88, "变分编码器", fill=_TINT_PURPLE, color=S.GENERATIVE, size=10.0,
+          bold=True, sub="(Encoder)\n784→500→\n500→2000", sub_size=8.0, line=_LINE_PURPLE, radius=0.10)
+    # Fork to mu & logvar
+    mx = lx + 2.86
+    d.path(s, [(lx + 2.66, bt + 0.36), (lx + 2.75, bt + 0.36), (lx + 2.75, bt + 0.24), (mx - 0.02, bt + 0.24)],
+           color=S.GENERATIVE, width=1.2)
+    d.path(s, [(lx + 2.66, bt + 0.66), (lx + 2.75, bt + 0.66), (lx + 2.75, bt + 0.74), (mx - 0.02, bt + 0.74)],
+           color=S.GENERATIVE, width=1.2)
+    d.box(s, mx, bt + 0.04, 1.84, 0.40, "$\\mu(x)$（均值 · 10 维）", fill=S.SURFACE, color=S.INK, size=9.2,
+          bold=True, line=_LINE_PURPLE, radius=0.12)
+    d.box(s, mx, bt + 0.54, 1.84, 0.40, "$\\log \\sigma^2(x)$（对数方差）", fill=S.SURFACE, color=S.INK, size=9.2,
+          bold=True, line=_LINE_PURPLE, radius=0.12)
+
+    # Reparameterization sampling
+    cx = lx + 3.45
+    d.arrow(s, mx + 0.92, bt + 0.96, mx + 0.92, bt + 1.12, color=S.GENERATIVE, width=1.3)
+    d.box(s, lx + 1.72, bt + 1.14, 3.40, 0.58, "重参数化采样", fill=_TINT_PURPLE, color=S.INK, size=9.8, bold=True,
+          sub="$z = \\mu + \\sigma \\odot \\varepsilon,\\quad \\varepsilon \\sim \\mathcal{N}(0, I)$", sub_size=9.0,
+          line=_LINE_PURPLE, radius=0.12)
+
+    # Latent GMM prior
+    d.arrow(s, cx, bt + 1.74, cx, bt + 1.90, color=S.GENERATIVE, width=1.3)
+    d.box(s, lx + 1.38, bt + 1.92, 3.80, 0.70, "隐空间 GMM 先验", fill=_TINT_PURPLE, color=S.GENERATIVE, size=10.0,
+          bold=True, sub="$p(z, c) = p(c)\\,\\mathcal{N}(z \\mid \\mu_c, \\Sigma_c)$（$K$ 个高斯成分）", sub_size=8.8,
+          line=S.GENERATIVE, radius=0.12, line_w=1.3)
+
+    # Split downwards into Decoder (left) and Posterior p(c|z) (middle) with crisp T-junction arrows
+    dy = bt + 2.88
+    ymid_v = bt + 2.74
+    d.line(s, cx, bt + 2.62, cx, ymid_v, color=S.GENERATIVE, width=1.3)
+    d.line(s, lx + 1.56, ymid_v, lx + 4.18, ymid_v, color=S.GENERATIVE, width=1.3)
+    d.arrow(s, lx + 1.56, ymid_v, lx + 1.56, dy - 0.02, color=S.GENERATIVE, width=1.3)
+    d.arrow(s, lx + 4.18, ymid_v, lx + 4.18, dy - 0.02, color=S.GENERATIVE, width=1.3)
+
+    # Decoder box with reconstructed digit 3 inside
+    d.rect(s, lx + 0.14, dy, 2.86, 0.94, fill=_TINT_PURPLE, line=_LINE_PURPLE, radius=0.10, line_w=1.1)
+    d.text(s, lx + 0.22, dy + 0.06, 1.80, 0.24, "解码器 (Decoder)", size=9.6, bold=True, color=S.GENERATIVE)
+    d.text(s, lx + 0.22, dy + 0.33, 1.82, 0.56, "重构 $\\hat{x}$（每图 $\\mathrm{SSE}$）\n$10\\to 2000\\to 500\\to 784$",
+           size=8.4, color=S.BODY, line=1.22)
+    d.image(s, ASSETS / "digit3_recon.png", lx + 2.24, dy + 0.17, w=0.58, h=0.58)
+
+    # Posterior box
+    d.box(s, lx + 3.22, dy + 0.07, 1.92, 0.80, "后验簇概率", fill=_TINT_CLUSTER, color=S.INK, size=9.8, bold=True,
+          sub="$p(c \\mid z)$（闭式贝叶斯）", sub_size=8.5, line=_LINE_CLUSTER, radius=0.12)
+
+    # Output panel on far right
+    ox, ow = lx + lw - 1.24, 1.10
+    d.box(s, ox, bt + 1.60, ow, 2.20, "输出", fill="#F7F7F9", color=S.INK, size=10.2, bold=True,
+          sub="簇概率\n$p(c \\mid z)$\n/\n可生成\n样本 $\\hat{x}$", sub_size=8.8, line=S.HAIRLINE, radius=0.10)
+    d.arrow(s, lx + 5.16, dy + 0.47, ox - 0.02, dy + 0.47, color=S.SECONDARY, width=1.2)
+
+    # Right half: Generation process + 3 crisp comparison cards (x=7.50, w=5.18)
+    rx, rw = 7.50, CW - (7.50 - MX)
+    d.text(s, rx, 1.50, rw, 0.26, "生成过程（模型怎么“想象”出一张图）", size=12.0, bold=True, color=S.GENERATIVE)
+    d.equation(s, "vade_gen", rx, 1.78, scale=0.70, max_w=rw)
+    d.text(s, rx, 2.26, rw, 0.30, "① 按比例 $\\pi$ 抽潜簇 $c$ → ② 抽特征 $z$ → ③ 解码画图 $x$",
+           size=11.0, bold=True, color=S.GENERATIVE)
+
+    rows = [
+        ("与 K-means 相比",
+         "每个簇拥有各自的方差和先验比例 $\\pi_c$，是一团“概率云”，而不只是一个孤立中心点；还能直接抽样画出新图。"),
+        ("与像素空间 GMM 相比",
+         "先用神经网络降到 10 维再拟合高斯混合，彻底避开 784 维原始像素协方差矩阵难以估计的难题。"),
+        ("为什么需要重参数 $z = \\mu + \\sigma \\odot \\varepsilon$？",
+         "直接随机抽样无法对参数求导；将随机性剥离成外部噪声 $\\varepsilon \\sim \\mathcal{N}(0, I)$ 后，整张网络即可端到端反向传播训练。"),
+    ]
     for i, (head, body) in enumerate(rows):
-        y0 = 1.82 + i * 1.54
-        d.rule(s, x0, y0, 5.06, color=S.GENERATIVE if i == 0 else S.HAIRLINE, width=2 if i == 0 else 1)
-        d.text(s, x0, y0 + 0.14, 5.06, 0.36, head, size=15.0, bold=True, color=S.INK)
-        d.text(s, x0, y0 + 0.56, 5.06, 0.94, body, size=13.6, color=S.BODY, line=1.38)
+        y0 = 2.74 + i * 1.36
+        d.rule(s, rx, y0, rw, color=S.GENERATIVE if i == 0 else S.HAIRLINE, width=2 if i == 0 else 1)
+        d.text(s, rx, y0 + 0.12, rw, 0.32, head, size=14.2, bold=True, color=S.INK)
+        d.text(s, rx, y0 + 0.48, rw, 0.82, body, size=12.6, color=S.BODY, line=1.34)
 
 
-def s10_contrastive(d: Deck):
-    s = d.slide("S10_contrastive", SECTION["method"], "对比学习：同一张图的两张变形照应当靠近",
-                source="Chen et al., SimCLR, ICML 2020 · Li et al., Contrastive Clustering, AAAI 2021")
-    x0 = MX
-    d.text(s, x0, 1.48, 8.65, 0.28, "SimCLR & CC 孪生网络架构（共享 SmallCNN 骨干 + 双对比头）",
-           size=11.8, bold=True, color=S.CONTRASTIVE)
-    # Input + Two augmented views
-    d.box(s, x0, 2.66, 1.04, 0.78, "图像 $x$", fill=S.PANEL, size=13, sub="例：猫图", sub_size=9.5)
-    d.box(s, x0 + 1.32, 1.82, 1.44, 0.68, "变形视图 $\\tilde{x}_1$", fill=S.PANEL, size=12, sub="随机裁剪 + 变亮", sub_size=9.5)
-    d.box(s, x0 + 1.32, 3.60, 1.44, 0.68, "变形视图 $\\tilde{x}_2$", fill=S.PANEL, size=12, sub="水平翻转 + 调色", sub_size=9.5)
-    d.path(s, [(x0 + 1.06, 2.90), (x0 + 1.18, 2.90), (x0 + 1.18, 2.16), (x0 + 1.30, 2.16)])
-    d.path(s, [(x0 + 1.06, 3.20), (x0 + 1.18, 3.20), (x0 + 1.18, 3.94), (x0 + 1.30, 3.94)])
-    # Real SmallCNN Shared Backbone container
-    bx, bw = x0 + 3.08, 2.38
-    d.arrow(s, x0 + 2.78, 2.16, bx - 0.04, 2.68, color=S.CONTRASTIVE, width=1.6)
-    d.arrow(s, x0 + 2.78, 3.94, bx - 0.04, 3.42, color=S.CONTRASTIVE, width=1.6)
-    d.rect(s, bx, 1.80, bw, 2.52, fill="#E8F6F1", line=S.CONTRASTIVE, radius=0.07, line_w=1.4)
-    d.text(s, bx + 0.08, 1.86, bw - 0.16, 0.26, "共享骨干 SmallCNN", size=11.5, bold=True,
-           color=S.CONTRASTIVE, align="c")
-    layers = [
-        ("Conv $3\\times 3$ (32) · ReLU · Pool", S.SURFACE, S.INK, False),
-        ("Conv $3\\times 3$ (64) · ReLU · Pool", S.SURFACE, S.INK, False),
-        ("Conv $3\\times 3$ (128) · ReLU · GAP", S.SURFACE, S.INK, False),
-        ("FC → 表征 $h_1, h_2 \\in \\mathbb{R}^{128}$", "#D4EFE6", S.INK, True),
+def s10a_simclr(d: Deck):
+    s = d.slide("S10a_simclr", SECTION["method"], "5. SimCLR + K-means：同图两张变形照应当靠近",
+                source="Chen et al., A Simple Framework for Contrastive Learning of Visual Representations, ICML 2020")
+
+    # Left half: Faithful Card 5 reproduction (x=0.65, w=6.78)
+    lx, lw = MX, 6.78
+    bt, bb = _arch_card(
+        d, s, lx, 1.46, lw, 5.34,
+        "5. SimCLR + K-means（实例对比学习）", S.CONTRASTIVE,
+        subtitle="通过实例对比学习（SimCLR）获得判别性表示，训练后在特征 $h$ 上用 K-means 聚类。",
+        footer="训练信号：实例对比（拉近同图两变形视图、推远不同图像）",
+        footer_fill=_TINT_GREEN, footer_line=_LINE_GREEN,
+    )
+    # Left stacked augmented views (digit 3 view1 & view2)
+    _digit_box(d, s, lx + 0.14, bt + 0.04, 0.94, 1.10, "digit3_view1.png",
+               "视图 1 $\\tilde{x}_1$", "随机裁剪+调亮", img_side=0.48)
+    _digit_box(d, s, lx + 0.14, bt + 1.26, 0.94, 1.10, "digit3_view2.png",
+               "视图 2 $\\tilde{x}_2$", "旋转+调对比度", img_side=0.48)
+
+    # Center green box: Shared SmallCNN
+    bx, bw = lx + 1.32, 2.74
+    d.arrow(s, lx + 1.10, bt + 0.58, bx - 0.02, bt + 0.78, color=S.CONTRASTIVE, width=1.4)
+    d.arrow(s, lx + 1.10, bt + 1.80, bx - 0.02, bt + 1.62, color=S.CONTRASTIVE, width=1.4)
+    d.rect(s, bx, bt + 0.02, bw, 2.36, fill=_TINT_GREEN, line=_LINE_GREEN, radius=0.08, line_w=1.2)
+    d.text(s, bx + 0.08, bt + 0.06, bw - 0.16, 0.24, "共享 SmallCNN（权重共享）",
+           size=9.8, bold=True, color=S.CONTRASTIVE, align="c")
+    cnn_layers = [
+        "Conv32 ($3\\times 3$) · ReLU · Pool",
+        "Conv64 ($3\\times 3$) · ReLU · Pool",
+        "Conv128 ($3\\times 3$) · ReLU · GAP",
+        "FC (128) → 表征 $h_1, h_2$",
     ]
-    for idx, (txt, fill, col, is_b) in enumerate(layers):
-        d.box(s, bx + 0.12, 2.18 + idx * 0.44, bw - 0.24, 0.36, txt, fill=fill, color=col,
-              size=9.5, bold=is_b, line=S.HAIRLINE if not is_b else S.CONTRASTIVE, radius=0.14)
-    d.text(s, bx + 0.08, 3.98, bw - 0.16, 0.26, "两视图共享同一套卷积参数", size=9.2,
-           color=S.CONTRASTIVE, align="c")
-    # Two real heads: Instance MLP + CC Cluster Linear+Softmax
-    hx, hw = x0 + 5.76, 2.90
-    d.path(s, [(bx + bw + 0.02, 2.72), (hx - 0.16, 2.72), (hx - 0.16, 2.34), (hx - 0.02, 2.34)],
-           color=S.CONTRASTIVE, width=1.6)
-    d.path(s, [(bx + bw + 0.02, 3.38), (hx - 0.16, 3.38), (hx - 0.16, 3.74), (hx - 0.02, 3.74)],
-           color=S.CONTRASTIVE, width=1.6)
-    d.box(s, hx, 1.80, hw, 1.10, "实例头（行对比 · SimCLR & CC）", fill=S.PANEL, color=S.INK, size=11,
-          sub="MLP: 128 → 128 → ReLU → 128\n$\\mathrm{NT\\text{-}Xent}$ ($\\tau=0.5$)：同图拉近、异图推远", sub_size=9.2,
-          line=S.CONTRASTIVE)
-    d.box(s, hx, 3.20, hw, 1.12, "簇头（列对比 · 仅 CC）", fill=S.PANEL, color=S.INK, size=11,
-          sub="Linear: $128 \\to K(10)$ + Softmax\n列对比 ($\\tau=1.0$)：同簇两视图一致", sub_size=9.2,
-          line=S.CONTRASTIVE, dash=True)
-    # NT-Xent formula + temperature & row/col contrast intuition below
-    d.equation(s, "nt_xent", x0 + 0.05, 4.52, scale=0.76)
-    d.text(s, x0 + 3.92, 4.54, 4.74, 0.90,
-           [[("NT-Xent 与温度 $\\tau$：", {"bold": True, "color": S.INK}),
-             ("分子拉大同图两视图的余弦相似度，分母压小它与其余所有图的相似度；温度 $\\tau$ 越小，对易混淆负样本的惩罚越尖锐。", {})]],
-           size=11.6, color=S.SECONDARY, line=1.34)
-    d.rect(s, x0, 5.56, 8.66, 1.16, fill="#E8F6F1", line=S.CONTRASTIVE, radius=0.06, line_w=0.9)
-    d.text(s, x0 + 0.18, 5.63, 8.32, 1.02,
-           [[("什么是“行对比”与“列对比”？（把一批 $N$ 张图的簇预测排成 $N \\times K$ 概率矩阵）", {"bold": True, "color": S.CONTRASTIVE})],
+    for i, txt in enumerate(cnn_layers):
+        d.box(s, bx + 0.12, bt + 0.36 + i * 0.48, bw - 0.24, 0.39, txt,
+              fill=S.SURFACE if i < 3 else "#D4EFE6", color=S.INK, size=8.9, bold=(i == 3),
+              line=_LINE_GREEN if i == 3 else S.HAIRLINE, radius=0.14)
+
+    # Right outputs h1, h2 -> Projection head g -> NT-Xent loss
+    hx = bx + bw + 0.22
+    d.arrow(s, bx + bw + 0.02, bt + 0.64, hx - 0.02, bt + 0.64, color=S.CONTRASTIVE, width=1.3)
+    d.arrow(s, bx + bw + 0.02, bt + 1.78, hx - 0.02, bt + 1.78, color=S.CONTRASTIVE, width=1.3)
+    d.box(s, hx, bt + 0.38, 0.96, 0.50, "$h_1$", fill=_TINT_GREEN, color=S.INK, size=10.2, bold=True,
+          sub="128 维", sub_size=8.2, line=_LINE_GREEN, radius=0.14)
+    d.box(s, hx, bt + 1.52, 0.96, 0.50, "$h_2$", fill=_TINT_GREEN, color=S.INK, size=10.2, bold=True,
+          sub="128 维", sub_size=8.2, line=_LINE_GREEN, radius=0.14)
+
+    px = hx + 1.14
+    d.arrow(s, hx + 0.98, bt + 0.64, px - 0.02, bt + 1.04, color=S.CONTRASTIVE, width=1.3)
+    d.arrow(s, hx + 0.98, bt + 1.78, px - 0.02, bt + 1.38, color=S.CONTRASTIVE, width=1.3)
+    d.box(s, px, bt + 0.74, 1.18, 0.92, "投影头 $g$", fill=_TINT_GREEN, color=S.INK, size=9.8, bold=True,
+          sub="MLP\n128→128\n(训练用)", sub_size=8.2, line=_LINE_GREEN, radius=0.12)
+
+    # NT-Xent loss bar below
+    ny = bt + 2.54
+    d.path(s, [(px + 0.59, bt + 1.68), (px + 0.59, ny + 0.22), (lx + 5.18, ny + 0.22)],
+           color=S.CONTRASTIVE, width=1.3)
+    d.box(s, lx + 1.32, ny, 3.84, 0.44, "NT-Xent 对比损失：$\\mathcal{L}_{\\mathrm{NT\\text{-}Xent}}$（$\\tau = 0.5$）",
+          fill=_TINT_ROSE, color=S.INK, size=9.8, bold=True, line=_LINE_ROSE, radius=0.14)
+
+    # Dashed Stage 2 offline clustering box
+    sy = ny + 0.58
+    d.rect(s, lx + 0.14, sy, lw - 0.28, 0.74, fill="#FAF7FD", line=_LINE_CLUSTER, radius=0.10, line_w=1.1, dash=True)
+    d.text(s, lx + 0.24, sy + 0.05, 1.44, 0.64, "训练完成后\n（聚类阶段）", size=9.5, bold=True, color=S.INK,
+           align="c", anchor="m")
+    d.box(s, lx + 1.80, sy + 0.16, 1.32, 0.42, "$h$（128 维）", fill=_TINT_LATENT, color=S.INK, size=9.6, bold=True,
+          line=_LINE_LATENT, radius=0.18)
+    d.arrow(s, lx + 3.14, sy + 0.37, lx + 3.44, sy + 0.37, color=S.SECONDARY, width=1.3)
+    d.box(s, lx + 3.46, sy + 0.16, 1.24, 0.42, "K-means", fill=_TINT_YELLOW, color=S.INK, size=10.0, bold=True,
+          line=_LINE_YELLOW, radius=0.18)
+    d.arrow(s, lx + 4.72, sy + 0.37, lx + 5.02, sy + 0.37, color=S.SECONDARY, width=1.3)
+    d.box(s, lx + 5.04, sy + 0.16, 1.44, 0.42, "簇编号 $\\hat{c}$", fill=_TINT_CLUSTER, color=S.INK, size=10.0, bold=True,
+          line=_LINE_CLUSTER, radius=0.18)
+
+    # Right half: NT-Xent formula + temperature + multi-stage + honest budget note (x=7.68, w=5.00)
+    rx, rw = 7.68, CW - (7.68 - MX)
+    d.text(s, rx, 1.50, rw, 0.26, "实例对比核心公式（NT-Xent / InfoNCE）", size=12.0, bold=True, color=S.CONTRASTIVE)
+    d.equation(s, "nt_xent", rx, 1.82, scale=0.76, max_w=rw)
+    info = [
+        (S.CONTRASTIVE, "分子分母与温度 $\\tau$ 直觉",
+         "分子拉大同图两份变形视图的余弦相似度，分母压小它与批内其他所有图的相似度；温度 $\\tau$ 越小，对长相接近的错配负例惩罚越尖锐。"),
+        (S.CONTRASTIVE, "不依赖像素重构的多阶段路线",
+         "抛弃解码器，不必浪费容量记背景像素；训完丢弃投影头 $g$，直接用骨干表征 $h \\in \\mathbb{R}^{128}$ 离线做 K-means。"),
+        (S.CLASSICAL_DARK, "课程算力边界（写进结论）",
+         "本实现采用 128 维 3 层小 CNN 训练 100 轮（远小于原论文大批量 ResNet-50），因此在后文基准中处于小预算下限。"),
+    ]
+    for i, (accent, head, body) in enumerate(info):
+        iy = 2.86 + i * 1.32
+        d.rect(s, rx, iy, rw, 1.18, fill=S.SURFACE if i < 2 else S.PANEL, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+        d.rect(s, rx, iy, 0.08, 1.18, fill=accent)
+        d.text(s, rx + 0.20, iy + 0.10, rw - 0.34, 0.26, head, size=12.0, bold=True, color=accent)
+        d.text(s, rx + 0.20, iy + 0.40, rw - 0.34, 0.70, body, size=10.6, color=S.BODY, line=1.30)
+
+
+def s10b_cc(d: Deck):
+    s = d.slide("S10b_cc", SECTION["method"], "6. CC（对比聚类）：行对比学特征，列对比直接出簇",
+                source="Li et al., Contrastive Clustering, AAAI 2021 · 本实现采用 128 维小 CNN 且未加原论文簇熵正则 $-H(Y)$。")
+
+    # Left half: Faithful Card 6 reproduction (x=0.65, w=6.88)
+    lx, lw = MX, 6.88
+    bt, bb = _arch_card(
+        d, s, lx, 1.46, lw, 5.34,
+        "6. CC（对比聚类）", S.CONTRASTIVE,
+        subtitle="结合实例对比（行对比）和簇对比（列对比），联合优化表示学习与聚类分配。",
+        footer="端到端联合优化表示与聚类，无需二阶段 K-means",
+        footer_fill=_TINT_GREEN, footer_line=_LINE_GREEN,
+    )
+    # Left stacked views
+    _digit_box(d, s, lx + 0.14, bt + 0.18, 0.90, 1.18, "digit3_view1.png",
+               "视图 1 $\\tilde{x}_1$", "随机增强", img_side=0.50)
+    _digit_box(d, s, lx + 0.14, bt + 1.66, 0.90, 1.18, "digit3_view2.png",
+               "视图 2 $\\tilde{x}_2$", "随机增强", img_side=0.50)
+
+    # Shared SmallCNN
+    bx, bw = lx + 1.24, 1.82
+    d.arrow(s, lx + 1.06, bt + 0.76, bx - 0.02, bt + 1.06, color=S.CONTRASTIVE, width=1.4)
+    d.arrow(s, lx + 1.06, bt + 2.24, bx - 0.02, bt + 1.94, color=S.CONTRASTIVE, width=1.4)
+    d.rect(s, bx, bt + 0.34, bw, 2.34, fill=_TINT_GREEN, line=_LINE_GREEN, radius=0.08, line_w=1.2)
+    d.text(s, bx + 0.06, bt + 0.40, bw - 0.12, 0.38, "共享 SmallCNN\n（权重共享）",
+           size=9.2, bold=True, color=S.CONTRASTIVE, align="c", line=1.14)
+    for i, txt in enumerate(["Conv32 ($3\\times 3$) · Pool", "Conv64 ($3\\times 3$) · Pool", "Conv128 · GAP · FC(128)"]):
+        d.box(s, bx + 0.10, bt + 0.88 + i * 0.56, bw - 0.20, 0.44, txt, fill=S.SURFACE, color=S.INK,
+              size=8.2, bold=False, line=S.HAIRLINE, radius=0.14)
+
+    # Fork into Instance Head (top) and Cluster Head (bottom)
+    hx, hw = bx + bw + 0.26, 2.26
+    d.path(s, [(bx + bw + 0.02, bt + 1.24), (hx - 0.14, bt + 1.24), (hx - 0.14, bt + 0.78), (hx - 0.02, bt + 0.78)],
+           color=S.CONTRASTIVE, width=1.4)
+    d.path(s, [(bx + bw + 0.02, bt + 1.78), (hx - 0.14, bt + 1.78), (hx - 0.14, bt + 2.32), (hx - 0.02, bt + 2.32)],
+           color=S.CONTRASTIVE, width=1.4)
+
+    d.box(s, hx, bt + 0.14, hw, 1.26, "实例对比头（行对比）", fill="#FAF7FD", color=S.INK, size=9.6, bold=True,
+          sub="MLP: $128 \\to 128$\n$\\mathcal{L}_{\\mathrm{ins}}$（$\\tau = 0.5$）\n比较同图像两视图特征",
+          sub_size=8.4, line=_LINE_PURPLE, radius=0.10)
+    d.box(s, hx, bt + 1.60, hw, 1.36, "簇对比头（列对比）", fill="#FAF7FD", color=S.INK, size=9.6, bold=True,
+          sub="Linear: $128 \\to K$ + Softmax\n得 $N\\times K$ 簇概率矩阵 $Y$\n$\\mathcal{L}_{\\mathrm{clus}}$（$\\tau = 1.0$）",
+          sub_size=8.4, line=_LINE_PURPLE, radius=0.10)
+
+    # Output box on far right
+    ox, ow = hx + hw + 0.18, 0.96
+    d.arrow(s, hx + hw + 0.02, bt + 2.28, ox - 0.02, bt + 2.28, color=S.SECONDARY, width=1.3)
+    d.box(s, ox, bt + 1.48, ow, 1.62, "输出", fill="#F7F7F9", color=S.INK, size=9.8, bold=True,
+          sub="直接输出\n簇分配 $Y$\n（或簇编号）", sub_size=8.3, line=S.HAIRLINE, radius=0.10)
+
+    # Total loss bar at bottom of card
+    ly = bt + 3.24
+    d.path(s, [(hx + hw / 2, bt + 2.98), (hx + hw / 2, ly - 0.02)], color=S.SECONDARY, width=1.3)
+    d.box(s, lx + 1.24, ly, 4.34, 0.52, "总损失：$\\mathcal{L} = \\mathcal{L}_{\\mathrm{ins}} + \\mathcal{L}_{\\mathrm{clus}}$",
+          fill=_TINT_ROSE, color=S.INK, size=10.4, bold=True, line=_LINE_ROSE, radius=0.14)
+
+    # Right half: Row vs Column contrast intuition + SimCLR comparison + Boundary (x=7.76, w=4.92)
+    rx, rw = 7.76, CW - (7.76 - MX)
+    d.rect(s, rx, 1.46, rw, 2.38, fill=_TINT_GREEN, line=S.CONTRASTIVE, radius=0.06, line_w=1.1)
+    d.text(s, rx + 0.20, 1.58, rw - 0.40, 0.30, "怎么理解“行对比”与“列对比”？",
+           size=13.0, bold=True, color=S.CONTRASTIVE)
+    d.text(s, rx + 0.20, 1.94, rw - 0.40, 1.80,
+           [["把一批 $N$ 张图的软聚类预测排成 ", ("$N \\times K$ 概率矩阵 $Y$", {"bold": True, "color": S.INK}), "："],
             ["• ", ("行对比（每行 = 1 张图）：", {"bold": True, "color": S.INK}),
-             "同一张图的两份变形照落在相近位置，拉近同图特征、推远异图特征。"],
+             "同一张图两份变形照的表示应当靠近，与其他图推远。"],
             ["• ", ("列对比（每列 = 1 个簇的成员分布）：", {"bold": True, "color": S.INK}),
-             "同一簇在两份视图里应圈出同一批图，让不同簇列彼此正交不混叠。"]],
-           size=10.6, color=S.BODY, line=1.26, after=2)
-    xr = 9.55
-    rows = [("SimCLR + K-means", S.CONTRASTIVE, "多阶段：只用实例头学特征 $h$，训练完再离线跑 K-means。"),
-            ("CC（对比聚类）", S.CONTRASTIVE, "联合优化：行对比 + 列对比双头协同训练，直接输出簇分配。")]
-    for i, (name, color, body) in enumerate(rows):
-        y = 1.85 + i * 1.54
-        d.dot(s, xr, y + 0.10, color, d=0.16)
-        d.text(s, xr + 0.28, y, 2.9, 0.38, name, size=15.5, bold=True, color=S.INK)
-        d.text(s, xr + 0.28, y + 0.44, 2.9, 0.96, body, size=13.5, color=S.BODY, line=1.38)
-    d.rect(s, xr, 5.14, 3.13, 1.58, fill=S.PANEL, radius=0.06)
-    d.text(s, xr + 0.18, 5.20, 2.78, 1.44,
-           "实验边界：两者均用 128 维小 CNN 训 100 轮（非原论文 ResNet）；CC 未加簇熵正则 $-H(Y)$，故后文对比路线处于课程小预算下限。",
-           size=11.4, color=S.SECONDARY, line=1.38, anchor="m")
+             "同一簇在两份视图中应圈出同一批图，让不同簇列彼此正交不混叠。"]],
+           size=11.0, color=S.BODY, line=1.34, after=5)
+
+    d.rect(s, rx, 4.00, rw, 1.24, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+    d.rect(s, rx, 4.00, 0.08, 1.24, fill=S.CONTRASTIVE)
+    d.text(s, rx + 0.20, 4.10, rw - 0.34, 0.26, "与 SimCLR 的核心差异", size=12.0, bold=True, color=S.INK)
+    d.text(s, rx + 0.20, 4.40, rw - 0.34, 0.74,
+           "SimCLR 属于多阶段，训完特征还要离线跑 K-means；CC 通过行/列双头实现端到端联合聚类，直接吐出簇分配 $Y$。",
+           size=10.8, color=S.BODY, line=1.32)
+
+    d.rect(s, rx, 5.40, rw, 1.40, fill=S.PANEL, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+    d.rect(s, rx, 5.40, 0.08, 1.40, fill=S.CLASSICAL_DARK)
+    d.text(s, rx + 0.20, 5.50, rw - 0.34, 0.26, "实现边界（写进结论）", size=12.0, bold=True, color=S.CLASSICAL_DARK)
+    d.text(s, rx + 0.20, 5.80, rw - 0.34, 0.90,
+           "本实现同样用 128 维小 CNN 训 100 轮（非 ResNet-34），且**未加原论文簇熵正则 $-H(Y)$**，因此易出现空簇、被明显低估。",
+           size=10.6, color=S.SECONDARY, line=1.32)
 
 
-def s11_pretrained(d: Deck):
-    s = d.slide("S11_pretrained", SECTION["method"], "预训练模型把“学表示”交给了海量外部数据",
-                source="Oquab et al., TMLR 2024 · Radford et al., ICML 2021 · Li et al., ICML 2024 · Hu et al., 2026（预印本）")
-    # Real Pretrained ViT + L2 Norm + 3 parallel downstream clusterers architecture
-    d.box(s, MX, 1.84, 2.02, 1.24, "输入图像", fill=S.PANEL, size=13.5,
-          sub="MNIST / Fashion / CIFAR-10\n转 RGB · Resize $224^2$", sub_size=9.5)
-    d.arrow(s, MX + 2.04, 2.46, MX + 2.28, 2.46)
-    # Frozen ViT backbone container
-    bx = MX + 2.30
-    d.rect(s, bx, 1.56, 3.44, 1.80, fill="#FDF0EA", line=S.PRETRAINED, radius=0.07, line_w=1.4, dash=True)
-    d.text(s, bx + 0.10, 1.63, 3.24, 0.26, "冻结预训练 ViT 骨干（切块看全局 · 锁死参数）", size=10.5, bold=True,
-           color=S.PRETRAINED, align="c")
-    d.box(s, bx + 0.14, 1.98, 3.16, 0.58, "DINOv2 ViT-S/14  →  384 维", fill=S.SURFACE, color=S.INK, size=11.5,
-          sub="LVD-142M 无标签自然图自监督", sub_size=9.2, line=S.PRETRAINED)
-    d.box(s, bx + 0.14, 2.66, 3.16, 0.58, "CLIP ViT-B/32   →  512 维", fill=S.SURFACE, color=S.INK, size=11.5,
-          sub="OpenAI 4 亿图文对对比对齐", sub_size=9.2, line=S.PRETRAINED)
-    d.arrow(s, bx + 3.46, 2.46, bx + 3.70, 2.46, color=S.PRETRAINED, width=1.6)
-    # L2 normalization
-    nx = bx + 3.72
-    d.box(s, nx, 1.94, 1.48, 1.04, "$L_2$ 归一化", fill=S.PANEL, color=S.INK, size=12.5,
-          sub="缩到单位球面\n只比方向夹角", sub_size=9.5, line=S.PRETRAINED)
-    # Fork to 3 parallel downstream clusterers (matching E04)
-    cx = nx + 1.82
-    cw_c = W - MX - cx
-    ys_c = [1.56, 2.21, 2.86]
-    d.line(s, nx + 1.50, 2.46, nx + 1.66, 2.46, color=S.SECONDARY, width=1.4)
-    d.line(s, nx + 1.66, ys_c[0] + 0.25, nx + 1.66, ys_c[2] + 0.25, color=S.SECONDARY, width=1.4)
-    heads = [
-        ("● K-means", "直接划组（无额外参数）", "#FDF0EA", S.PRETRAINED),
-        ("■ Diag-GMM", "标准化 + 对角协方差混合", S.PANEL, S.HAIRLINE),
-        ("▲ DEC 聚类头", "Linear $D\\to 64\\to \\mathrm{ReLU}\\to 10 + \\mathrm{KL}$", S.PANEL, S.HAIRLINE),
+def s11a_dinov2(d: Deck):
+    s = d.slide("S11a_dinov2", SECTION["method"], "7. DINOv2 + K-means：冻结纯视觉大模型，直接划簇",
+                source="Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024")
+
+    # Top full-width card: Faithful Card 7 reproduction (x=0.65, w=12.03, y=1.52..4.48)
+    bt, bb = _arch_card(
+        d, s, MX, 1.52, CW, 2.98,
+        "7. DINOv2 + K-means（纯视觉自监督外部预训练）", S.PRETRAINED,
+        subtitle="使用在 1.42 亿张无标签自然图上预训练的 DINOv2 视觉 Transformer 提取通用特征，冻结参数不更新，再直接接 K-means。",
+        footer="外部预训练骨干，不在本任务中更新参数（实验 4 同特征还对比了 Diag-GMM 与 DEC 聚类头）",
+        footer_fill=_TINT_ORANGE, footer_line=_LINE_ORANGE,
+    )
+    # Clean 7-stage horizontal flow across 11.6 in
+    fy = bt + 0.08
+    fh = 1.42
+    _digit_box(d, s, MX + 0.20, fy, 1.12, fh, "digit3_input.png", "输入", "原图 $x$", img_side=0.58)
+    d.arrow(s, MX + 1.34, fy + fh / 2, MX + 1.62, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 1.64, fy + 0.16, 1.58, fh - 0.32, "统一预处理", fill=S.PANEL, color=S.INK, size=10.5, bold=True,
+          sub="转 RGB · Resize\n$224\\times 224\\times 3$\nImageNet 归一", sub_size=8.6, line=S.HAIRLINE, radius=0.10)
+    d.arrow(s, MX + 3.24, fy + fh / 2, MX + 3.52, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 3.54, fy + 0.04, 2.38, fh - 0.08, "冻结 DINOv2 ViT-S/14", fill=_TINT_ORANGE, color=S.PRETRAINED,
+          size=11.5, bold=True, sub="（预训练 · 参数锁死）\n切块看全局 · 仅前向推理", sub_size=9.0,
+          line=S.PRETRAINED, radius=0.10, line_w=1.5, dash=True)
+    d.arrow(s, MX + 5.94, fy + fh / 2, MX + 6.22, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 6.24, fy + 0.22, 1.24, fh - 0.44, "384 维\n特征", fill=S.SURFACE, color=S.INK, size=10.5, bold=True,
+          line=_LINE_ORANGE, radius=0.12)
+    d.arrow(s, MX + 7.50, fy + fh / 2, MX + 7.76, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 7.78, fy + 0.18, 1.26, fh - 0.36, "$L_2$ 归一化", fill=S.PANEL, color=S.INK, size=10.4, bold=True,
+          sub="单位球面\n只比夹角", sub_size=8.4, line=_LINE_ORANGE, radius=0.12)
+    d.arrow(s, MX + 9.06, fy + fh / 2, MX + 9.32, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 9.34, fy + 0.30, 1.12, fh - 0.60, "K-means", fill=_TINT_YELLOW, color=S.INK, size=10.6, bold=True,
+          line=_LINE_YELLOW, radius=0.16)
+    d.arrow(s, MX + 10.48, fy + fh / 2, MX + 10.72, fy + fh / 2, color=S.SECONDARY, width=1.6)
+    d.box(s, MX + 10.74, fy + 0.30, 1.08, fh - 0.60, "簇编号 $\\hat{c}$", fill=_TINT_CLUSTER, color=S.INK, size=10.4,
+          bold=True, line=_LINE_CLUSTER, radius=0.16)
+
+    # Bottom 3 explanatory cards (y=4.74..6.76)
+    cards = [
+        ("纯视觉自监督怎么学出语义？",
+         "DINOv2 在 LVD-142M（1.42 亿张无标签自然图）上做多尺度局部/全局裁剪自蒸馏，完全不靠文本或人工标签就学会区分物体类别与部位。"),
+        ("为什么 $L_2$ 归一 + K-means 就够了？",
+         "把 384 维向量缩到单位球面（$\\|z\\|_2=1$）后，欧氏距离平方严格等于 $2(1-\\cos\\theta)$；普通 K-means 即球面余弦聚类，无需复杂聚类头。"),
+        ("领域匹配与公平对比口径",
+         "自然图（CIFAR-10）表现断层领先，但在手写数字（MNIST）上优势大幅缩水；因借助海量外部数据，后文与从零训练严格分表报告。"),
     ]
-    for yc, (hname, hsub, hfill, hline) in zip(ys_c, heads):
-        d.arrow(s, nx + 1.66, yc + 0.25, cx - 0.04, yc + 0.25, color=S.SECONDARY, width=1.4)
-        d.rect(s, cx, yc, cw_c, 0.50, fill=hfill, line=hline, radius=0.14)
-        d.text(s, cx + 0.14, yc, 1.38, 0.50, hname, size=11, bold=True, color=S.INK, anchor="m")
-        d.text(s, cx + 1.48, yc, cw_c - 1.56, 0.50, hsub, size=9.8, color=S.SECONDARY, anchor="m")
-    # 4 literature & method cards below
-    cards = [("DINOv2", "纯视觉自监督", "1.42 亿无标签图自监督训练，纯视觉学物体语义。"),
-             ("CLIP", "图文对比对齐", "4 亿对图文配对训练，让视觉特征与自然语言对齐。"),
-             ("TAC", "外部名词引导", "ICML 2024：引入 WordNet 词典名词语义，辅助图像聚类。"),
-             ("VLM4Cluster", "2026 预印本基准", "在 20 个数据集上系统比较 17 种方法的效果、鲁棒性与成本。")]
-    cw, gap = 2.85, 0.21
-    d.text(s, MX, 3.60, 4.0, 0.26, "本项目实验中使用（冻结提特征）", size=11, bold=True, color=S.PRETRAINED)
-    d.text(s, MX + 2 * (cw + gap), 3.60, 4.0, 0.26, "文献前沿方向", size=11, color=S.SECONDARY)
-    for i, (name, role, body) in enumerate(cards):
-        x = MX + i * (cw + gap)
-        d.rule(s, x, 3.90, cw, color=S.PRETRAINED if i < 2 else S.HAIRLINE, width=2 if i < 2 else 1)
-        d.text(s, x, 4.04, cw, 0.36, name, size=16.5, bold=True, color=S.INK)
-        d.text(s, x, 4.40, cw, 0.26, role, size=11, bold=True, color=S.PRETRAINED if i < 2 else S.SECONDARY)
-        d.text(s, x, 4.72, cw, 1.12, body, size=13, color=S.BODY, line=1.36)
-    d.rect(s, MX, 6.02, CW, 0.68, fill=S.PANEL, radius=0.12)
-    d.text(s, MX + 0.30, 6.02, CW - 0.60, 0.68,
-           [[("公平口径：", {"bold": True, "color": S.INK}),
-             ("预训练模型在实验前已见过海量外部图像，训练成本不可与从零训练直接比较，因此单独分组报告。", {})]],
-           size=13.8, color=S.BODY, anchor="m")
+    cw, gap = (CW - 0.42) / 3, 0.21
+    for i, (head, body) in enumerate(cards):
+        cx = MX + i * (cw + gap)
+        d.rect(s, cx, 4.74, cw, 2.02, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+        d.rect(s, cx, 4.74, cw, 0.08, fill=S.PRETRAINED if i < 2 else S.CLASSICAL_DARK)
+        d.text(s, cx + 0.18, 4.92, cw - 0.36, 0.34, head, size=12.2, bold=True, color=S.INK)
+        d.text(s, cx + 0.18, 5.30, cw - 0.36, 1.36, body, size=11.0, color=S.BODY, line=1.34)
+
+
+def s11b_clip(d: Deck):
+    s = d.slide("S11b_clip", SECTION["method"], "8. CLIP + K-means：借用图文预训练视觉特征与前沿延伸",
+                source="Radford et al., CLIP, ICML 2021 · Li et al., TAC, ICML 2024 · Hu et al., VLM4Cluster, arXiv:2609.36648, 2026（预印本）")
+
+    # Top full-width card: Faithful Card 8 reproduction including dashed Text Encoder box! (y=1.46..4.86)
+    bt, bb = _arch_card(
+        d, s, MX, 1.46, CW, 3.40,
+        "8. CLIP + K-means（图文对齐预训练视觉编码器）", S.PRETRAINED,
+        footer="说明：本实验聚类仅使用冻结的视觉编码器；文本编码器仅用于 CLIP 的预训练阶段，不参与本任务。",
+        footer_fill=_TINT_ORANGE, footer_line=_LINE_ORANGE,
+    )
+    # Upper dashed box: Text Encoder (Pretraining only) centered directly above CLIP Visual Encoder (x=3.44..6.02, mid=4.73)
+    vx_mid = MX + 4.73
+    tw, th = 3.60, 0.72
+    tx, ty = vx_mid - tw / 2, bt + 0.04
+    d.rect(s, tx, ty, tw, th, fill="#F8F9FB", line=S.MUTED, radius=0.10, line_w=1.1, dash=True)
+    d.text(s, tx + 0.12, ty + 0.06, tw - 0.24, 0.24, "文本编码器（仅预训练阶段使用）",
+           size=9.8, bold=True, color=S.SECONDARY, align="c")
+    d.text(s, tx + 0.12, ty + 0.32, tw - 0.24, 0.34, "与视觉编码器在 4 亿图文对上共同进行图文对比预训练",
+           size=8.6, color=S.MUTED, align="c", anchor="m")
+    # Dashed link centered straight down to CLIP Visual Encoder
+    d.line(s, vx_mid, ty + th + 0.02, vx_mid, ty + th + 0.28, color=S.MUTED, width=1.3, arrow=True, dash=True)
+
+    # Main 7-stage horizontal flow below (y = bt + 1.06 .. bt + 2.32)
+    fy = bt + 1.06
+    fh = 1.26
+    _digit_box(d, s, MX + 0.20, fy, 1.08, fh, "digit3_input.png", "输入", "原图 $x$", img_side=0.52)
+    d.arrow(s, MX + 1.30, fy + fh / 2, MX + 1.56, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 1.58, fy + 0.14, 1.56, fh - 0.28, "统一预处理", fill=S.PANEL, color=S.INK, size=10.2, bold=True,
+          sub="转 RGB · Resize\n$224\\times 224\\times 3$", sub_size=8.6, line=S.HAIRLINE, radius=0.10)
+    d.arrow(s, MX + 3.16, fy + fh / 2, MX + 3.42, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 3.44, fy + 0.02, 2.58, fh - 0.04, "冻结 CLIP ViT-B/32 视觉编码器", fill=_TINT_ORANGE,
+          color=S.PRETRAINED, size=10.8, bold=True, sub="（4 亿图文对预训练 · 冻结参数）\n仅启用视觉分支提取特征",
+          sub_size=8.6, line=S.PRETRAINED, radius=0.10, line_w=1.5, dash=True)
+    d.arrow(s, MX + 6.04, fy + fh / 2, MX + 6.30, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 6.32, fy + 0.18, 1.18, fh - 0.36, "512 维\n特征", fill=S.SURFACE, color=S.INK, size=10.4, bold=True,
+          line=_LINE_ORANGE, radius=0.12)
+    d.arrow(s, MX + 7.52, fy + fh / 2, MX + 7.78, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 7.80, fy + 0.16, 1.24, fh - 0.32, "$L_2$ 归一化", fill=S.PANEL, color=S.INK, size=10.2, bold=True,
+          sub="单位球面", sub_size=8.4, line=_LINE_ORANGE, radius=0.12)
+    d.arrow(s, MX + 9.06, fy + fh / 2, MX + 9.32, fy + fh / 2, color=S.PRETRAINED, width=1.6)
+    d.box(s, MX + 9.34, fy + 0.24, 1.12, fh - 0.48, "K-means", fill=_TINT_YELLOW, color=S.INK, size=10.5, bold=True,
+          line=_LINE_YELLOW, radius=0.16)
+    d.arrow(s, MX + 10.48, fy + fh / 2, MX + 10.72, fy + fh / 2, color=S.SECONDARY, width=1.6)
+    d.box(s, MX + 10.74, fy + 0.24, 1.08, fh - 0.48, "簇编号 $\\hat{c}$", fill=_TINT_CLUSTER, color=S.INK, size=10.4,
+          bold=True, line=_LINE_CLUSTER, radius=0.16)
+
+    # Bottom 3 cards: E04 downstream clusterer test + TAC + VLM4Cluster frontiers (y=5.06..6.78)
+    cards = [
+        (S.PRETRAINED, "实验 4 下游三种聚类器对照",
+         "在冻结 DINOv2 / CLIP 的 $L_2$ 特征上平行评测：**● K-means**、**■ Diag-GMM**（对角协方差）与 **▲ DEC 聚类头**（$D\\to 64\\to 10 + \\mathrm{KL}$）。"),
+        (S.SECONDARY, "前沿方向 · TAC（ICML 2024）",
+         "《Image Clustering with External Guidance》：启用文本编码器，引入 WordNet 名词语义引导视觉聚类。"),
+        (S.SECONDARY, "前沿方向 · VLM4Cluster（2026 预印本）",
+         "arXiv:2609.36648：在 20 个数据集上评测 17 种视觉-语言预训练聚类方法的效果、鲁棒性与成本。"),
+    ]
+    cw, gap = (CW - 0.42) / 3, 0.21
+    for i, (accent, head, body) in enumerate(cards):
+        cx = MX + i * (cw + gap)
+        d.rect(s, cx, 5.06, cw, 1.72, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
+        d.rect(s, cx, 5.06, cw, 0.08, fill=accent)
+        d.text(s, cx + 0.18, 5.22, cw - 0.36, 0.30, head, size=11.6, bold=True, color=S.INK)
+        d.text(s, cx + 0.18, 5.56, cw - 0.36, 1.12, body, size=10.6, color=S.BODY, line=1.32)
 
 
 def s11b_architectures(d: Deck):
@@ -2119,8 +2468,8 @@ def a06_references(d: Deck, t: dict):
 
 
 SLIDES = [s01_cover, s05_core_idea, s04_pixel_distance, s06_paradigms, s06b_why_methods, s06c_method_traits,
-          s02_question, s06d_basics_ae_classic,
-          s07_dec, s08_idec, s09_vade, s10_contrastive, s11_pretrained, s11b_architectures,
+          s02_question, s06d_basics_classic, s06e_ae_kmeans,
+          s07_dec, s08_idec, s09_vade, s10a_simclr, s10b_cc, s11a_dinov2, s11b_clip, s11b_architectures,
           s11c_deriv_classical_dec, s11d_deriv_vade_contrast, s12a_datasets, s12_setup, s12b_metrics_rules,
           s13_benchmark, s14_geometry, s15_repr_vs_clusterer, s16_pixels_vs_dinov2, s17_noise, s18_sample_size,
           s19_components, s20_cost, s21_stability, s22_verdict, s23_selection_guide, s24_limits]

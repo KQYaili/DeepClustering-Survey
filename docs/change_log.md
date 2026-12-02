@@ -16,7 +16,7 @@
   - **第 14 页（`S10b_cc`，拆分独立页）**：6. CC 对比聚类（共享 `SmallCNN`、实例行对比头 + 簇列对比头 $N\times K$ 矩阵 $Y$ 与总损失）；
   - **第 15 页（`S11a_dinov2`，拆分独立页）**：7. DINOv2 + K-means（$224^2\times 3$、冻结 ViT-S/14、384 维、$L_2$ 归一化与 K-means）；
   - **第 16 页（`S11b_clip`，拆分独立页）**：8. CLIP + K-means（含“仅预训练阶段使用”文本编码器虚线框、冻结 ViT-B/32、512 维、$L_2$ 归一化、K-means 及 TAC/VLM4Cluster 前沿）。
-- **同步配套文档与测试**：同步更新 `presentation/speaker_notes.md`、`.txt`、`.docx`、`presentation/outline.md`、`presentation/figure_registry.md` 及 `tests/test_audit_and_ppt.py`（40 页全检），并通过 `PptQA` 与云端导出逐页视觉核验。
+- **合并本地手动精简并严格保留单一 PPT 文件**：依据 `research-ppt-skill` 的 `revision_audit.py` 逐页审计并合并了 37 页版中的全部手动精简修改（第 1 页“特征提取方式”、第 2–7/18 页精简标题与导语、第 34 页专注展示 4 条核心局限、第 40 页保留 12 篇核心论文），连同新增第 8–16 页共 40 页统一生成覆盖至唯一主文件 `presentation/deep-clustering-evolution-selection-guide.pptx`，移除多余的 `..._40slides.pptx` 副本；同步更新 `presentation/speaker_notes.md`、`.txt`、`.docx`、`presentation/outline.md`、`presentation/figure_registry.md` 及 `tests/test_audit_and_ppt.py`（40 页全检），并通过 `PptQA` 与云端导出逐页视觉核验。
 
 ## 2026-11-28
 

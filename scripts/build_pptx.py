@@ -625,7 +625,7 @@ def s01_cover(d: Deck):
     d.text(s, MX, 3.05, 6.4, 0.6, "范式演进、对照实验与方法选择", size=26, color="#E4E4E7", line=1.0)
     d.rule(s, MX + 0.03, 3.92, 0.6, color=S.PRETRAINED, width=2.5)
     d.text(s, MX, 4.16, 5.7, 1.35,
-           "面对一批没有标签的图像，\n先改“看图的方式（表示）”，\n还是先换“分组规则（聚类器）”？",
+           "面对一批没有标签的图像，\n先改“看图的方式（特征提取方式）”，\n还是先换“分组规则（聚类器）”？",
            size=18, color="#E4E4E7", line=1.38)
     d.text(s, MX, 6.62, 5.8, 0.45, "MNIST · Fashion-MNIST · CIFAR-10　|　11 种方法 · 3 个随机种子", size=11.5,
            color="#A1A1AA")
@@ -636,8 +636,7 @@ def s01_cover(d: Deck):
 
 
 def s02_question(d: Deck):
-    s = d.slide("S02_question", SECTION["intro"], "核心研究问题：先改表示，还是先换聚类器？",
-                lede="看清 11 种方法的机制与特点后，我们把“如何选方法”提炼为三个可由对照实验直接检验的命题：")
+    s = d.slide("S02_question", SECTION["intro"], "核心研究问题：先改表示，还是先换聚类器？")
     items = [
         ("表示比聚类器更重要",
          "固定聚类器换特征 vs 固定特征换聚类器，比较哪边带来的分组准确度（ARI）跨度更大。",
@@ -663,14 +662,14 @@ def s02_question(d: Deck):
     for i, step in enumerate(steps):
         x = MX + i * 2.48
         d.dot(s, x, y + 0.08, S.INK if i == 0 else "#D4D4D8", d=0.13)
-        d.text(s, x + 0.22, y, 2.0, 0.3, step, size=12, bold=(i == 0), color=S.INK if i == 0 else S.SECONDARY)
+        d.text(s, x + 0.22, y, 1.55, 0.3, step, size=12, bold=(i == 0), color=S.INK if i == 0 else S.SECONDARY)
         if i < len(steps) - 1:
             d.line(s, x + 1.48, y + 0.145, x + 2.36, y + 0.145, color=S.HAIRLINE, width=1.25)
 
 
 def s04_pixel_distance(d: Deck):
     f = d.facts
-    s = d.slide("S04_pixel_distance", SECTION["concept"], "直觉实证：为什么不能直接按原始像素聚类？",
+    s = d.slide("S04_pixel_distance", SECTION["concept"], "为什么不能直接按原始像素聚类？",
                 source=f"Fashion-MNIST 训练集，像素归一化到 [0, 1]；随机抽取 {f.get('pix_n_shirts', 1000):,} 张 T 恤实测统计")
     d.text(s, MX, 1.72, 5.0, 0.3, "最经典做法：K-means 目标函数", size=13, color=S.SECONDARY)
     d.equation(s, "kmeans", MX, 2.06, scale=0.88)
@@ -680,7 +679,7 @@ def s04_pixel_distance(d: Deck):
     d.text(s, MX, 3.56, 4.95, 2.35,
            "K-means 把每张图分给最近的中心，隐含前提是：**欧氏距离近 = 同一类。**\n"
            "但图像拉成 784 维像素向量后，这个距离主要量的是物体位置、亮度和背景，而不是“这是什么”。\n"
-           "因此必须先用神经网络学出新坐标——下一页看学界发展出哪些路线。",
+           "因此必须先用神经网络学出新坐标。",
            size=15.0, color=S.BODY, line=1.45, after=8)
     # image triplet
     x0, y0, side = 6.15, 1.78, 1.72
@@ -689,7 +688,7 @@ def s04_pixel_distance(d: Deck):
     xs = [x0, x0 + 2.25, x0 + 4.5]
     for (name, label), x in zip(names, xs):
         d.image(s, ASSETS / f"{name}.png", x, y0, w=side, h=side)
-        d.text(s, x - 0.25, y0 + side + 0.08, side + 0.5, 0.35, label, size=13, color=S.BODY, align="c")
+        d.text(s, x - 0.18, y0 + side + 0.08, side + 0.36, 0.35, label, size=13, color=S.BODY, align="c")
     # color-contrasted dimension lines so 11.3 > 4.8 hits immediately
     def dim(xa, xb, y, label, value, suffix, accent):
         d.line(s, xa, y, xb, y, color=accent, width=1.8)
@@ -700,14 +699,16 @@ def s04_pixel_distance(d: Deck):
                  (suffix, {"bold": True, "color": accent})]],
                size=14, color=S.INK, align="c", anchor="b")
     yb = y0 + side + 1.00
-    dim(xs[0] + side / 2, xs[1] + side / 2, yb, "同类错位距离 ", _f(f.get("pix_d_moved"), 1), "（反而更远！）",
+    dim(xs[0] + side / 2, xs[1] + side / 2, yb, "同类错位距离 ", _f(f.get("pix_d_moved"), 1), "（更远）",
         S.PRETRAINED)
-    dim(xs[0] + side / 2, xs[2] + side / 2, yb + 0.68, "不同类距离 ", _f(f.get("pix_d_other"), 1), "（反而更近！）",
+    dim(xs[0] + side / 2, xs[2] + side / 2, yb + 0.68, "不同类距离 ", _f(f.get("pix_d_other"), 1), "（更近）",
         S.DEEP)
     frac = f.get("pix_fraction_farther")
-    d.stat(s, x0, 5.50, 6.5, DASH if frac is None else f"{frac:.1%}",
+    d.text(s, x0, 5.40, 6.25, 0.64, DASH if frac is None else f"{frac:.1%}",
+           size=32, bold=True, color=S.INK, line=1.0)
+    d.text(s, x0, 6.08, 6.25, 0.64,
            f"随机抽取的 T 恤右移 {f.get('pix_shift', 4)} 像素后，离原图比离最近的“非 T 恤”图像还远",
-           value_size=34, label_size=14)
+           size=14, color=S.SECONDARY, line=1.25)
 
 
 def s05_core_idea(d: Deck):
@@ -727,7 +728,7 @@ def s05_core_idea(d: Deck):
     d.rect(s, MX, 3.96, CW, 0.50, fill=S.PANEL, radius=0.14)
     d.text(s, MX + 0.25, 3.96, CW - 0.5, 0.50,
            [[("为什么不直接按像素聚类？", {"bold": True, "color": S.DEEP}),
-             ("原始像素距离量的是位置和亮度而非语义（下一页用真实 T 恤实证）；先压缩成语义坐标，分组才有效。", {})]],
+             ("原始像素距离量的是位置和亮度而非语义，先压缩成语义坐标，分组才有效。", {})]],
            size=13.5, color=S.BODY, align="c", anchor="m")
     qy = 4.74
     qs = [("没有标签，编码器靠什么信号训练？", "还原原图（重构） · 用高把握预测教自己 · 同图两张变形照对比 · 直接借用大模型"),
@@ -737,7 +738,7 @@ def s05_core_idea(d: Deck):
         d.text(s, x, qy, 0.5, 0.5, "①②"[i], size=24, bold=True, color=S.DEEP)
         d.text(s, x + 0.55, qy + 0.02, 5.3, 0.45, q, size=17.5, bold=True, color=S.INK)
         d.text(s, x + 0.55, qy + 0.54, 5.3, 0.9, a, size=14, color=S.SECONDARY, line=1.4)
-    d.text(s, MX, 6.38, CW, 0.4, "后面所有深度聚类方法，本质上都是对这两个问题的不同回答——先看下一页的像素距离实证。", size=14.5, color=S.BODY)
+    d.text(s, MX, 6.38, CW, 0.4, "后面所有深度聚类方法，本质上都是对这两个问题的不同回答。", size=14.5, color=S.BODY)
 
 
 def _mini_node(d, s, x, y, w, h, label, fill, color=S.INK, size=12.5):
@@ -745,8 +746,7 @@ def _mini_node(d, s, x, y, w, h, label, fill, color=S.INK, size=12.5):
 
 
 def s06_paradigms(d: Deck):
-    s = d.slide("S06_paradigms", SECTION["concept"], "深度聚类有哪些方法？四类交互范式与外部预训练并存",
-                lede="按 Zhou 等（ACM Computing Surveys, 2025 Fig. 1）的交互方式分类：四条路线并存而非互斥，另加近年兴起的外部预训练。",
+    s = d.slide("S06_paradigms", SECTION["concept"], "深度聚类有哪些方法？",
                 source="实心圆点：本课题入围实验的深度方法（另含 K-means / PCA+K-means / GMM 经典基线）；空心圆点：仅文献综述。")
     cols = [
         ("多阶段", "先画地图，再划区", "先训好特征并锁死，再独立分组",
@@ -810,34 +810,28 @@ def s06_paradigms(d: Deck):
 
 
 def s06b_why_methods(d: Deck):
-    s = d.slide("S06b_why_methods", SECTION["concept"],
-                "为什么选这 5 大类 11 种方法？覆盖完整谱系且严格控制变量",
-                lede="不盲目堆砌新模型，而是以最小完备集合回答核心问题：同骨架拆机制、跨范式比上限、明边界保公平。",
-                source="入围的 11 种方法全部在同一套单卡硬件与统一评估协议下跑完对照；需大集群或多模态管线的迭代式与大模型方向归文献综述。")
+    s = d.slide("S06b_why_methods", SECTION["concept"], "为什么选这 5 大类 11 种方法？")
 
     # Top row: 4 selection rationale cards
     reasons = [
         (S.DEEP, "01 · 谱系无盲区",
-         "覆盖五条演进主线：经典统计 3 法、自编码器系 3 法、生成式 1 法、对比学习 2 法与预训练 2 法，横跨 2016–2025。"),
+         "覆盖五条主线：经典统计 3 法、自编码器系 3 法、生成式 1 法、对比学习 2 法与预训练 2 法。"),
         (S.GENERATIVE, "02 · 同骨架控变量",
          "AE+KM、DEC、IDEC、VaDE 共用同一编码器结构；SimCLR 与 CC 共用同一小 CNN，保证分数差异来自“目标与交互”而非换网络。"),
-        (S.PRETRAINED, "03 · 直指核心命题",
+        (S.PRETRAINED, "03 · 核心命题",
          "覆盖“换表示”与“换聚类器”双向交叉对照（5 编码器 × 3 聚类器），并引入冻结 DINOv2 / CLIP 检验预训练是否改写上限。"),
-        (S.CLASSICAL_DARK, "04 · 算力边界坦诚取舍",
-         "DeepCluster / SwAV 依赖大集群多轮重训，TAC / VLM4Cluster 需额外文本/VLM 管线，单卡难以与从零训练公平同台，故作综述。"),
+        (S.CLASSICAL_DARK, "04 · 算力边界取舍",
+         "DeepCluster / SwAV 依赖大集群多轮重训，TAC / VLM4Cluster 需额外文本/VLM 管线，单卡难以与从零训练公平同台。"),
     ]
-    ry, rw, rh, rgap = 1.78, 2.88, 2.12, 0.17
+    ry, rw, rh, rgap = 1.62, 2.88, 2.34, 0.17
     for i, (accent, head, body) in enumerate(reasons):
         x = MX + i * (rw + rgap)
         d.rect(s, x, ry, rw, rh, fill=S.SURFACE, line=S.HAIRLINE, radius=0.05, line_w=0.9)
         d.rect(s, x, ry, rw, 0.08, fill=accent)
-        d.text(s, x + 0.16, ry + 0.18, rw - 0.32, 0.34, head, size=13.0, bold=True, color=accent)
-        d.text(s, x + 0.16, ry + 0.56, rw - 0.32, 1.44, body, size=11.0, color=S.BODY, line=1.34)
+        d.text(s, x + 0.16, ry + 0.20, rw - 0.32, 0.34, head, size=13.0, bold=True, color=accent)
+        d.text(s, x + 0.16, ry + 0.62, rw - 0.32, 1.56, body, size=11.5, color=S.BODY, line=1.38)
 
-    # Bottom half: 5-family roster of the 11 chosen methods + their exact control role
-    d.text(s, MX, 4.12, CW, 0.30,
-           "入围实验的 5 大家族 11 种方法（下方标明各家族在对照实验中的核心角色）",
-           size=12.5, bold=True, color=S.INK)
+    # Bottom half: 5-family roster of the 11 chosen methods
     fams = [
         (S.CLASSICAL_DARK, "#F2F2F4", "经典统计（3 法）", "K-means\nPCA + K-means\nGMM（对角）",
          "角色：线性/像素下限、\n耗时与抗噪参照锚点"),
@@ -850,34 +844,24 @@ def s06b_why_methods(d: Deck):
         (S.PRETRAINED, "#FDF0EA", "外部预训练（2 法）", "DINOv2（ViT-S/14）\nCLIP（ViT-B/32）",
          "角色：冻结大模型特征上限、\n检验领域匹配与简单聚类"),
     ]
-    fy, fw, fh, fgap = 4.50, 2.28, 1.58, 0.158
+    fy, fw, fh, fgap = 4.34, 2.28, 2.04, 0.158
     for i, (color, tint, fam, models, role) in enumerate(fams):
         x = MX + i * (fw + fgap)
         d.rect(s, x, fy, fw, fh, fill=S.SURFACE, line=color, radius=0.06, line_w=1.0)
-        d.rect(s, x, fy, fw, 0.36, fill=tint)
-        d.text(s, x + 0.10, fy + 0.04, fw - 0.20, 0.28, fam, size=11.5, bold=True, color=color, align="c", anchor="m")
-        d.text(s, x + 0.12, fy + 0.43, fw - 0.24, 0.62, models, size=10.5, bold=True, color=S.INK, align="c", line=1.18)
-        d.line(s, x + 0.16, fy + 1.09, x + fw - 0.16, fy + 1.09, color=S.HAIRLINE, width=0.8)
-        d.text(s, x + 0.10, fy + 1.14, fw - 0.20, 0.40, role, size=9.4, color=S.SECONDARY, align="c", line=1.16)
-
-    # Bottom strip: literature-only methods
-    d.rect(s, MX, 6.26, CW, 0.48, fill=S.PANEL, line=S.HAIRLINE, radius=0.10, line_w=0.8)
-    d.text(s, MX + 0.18, 6.26, CW - 0.36, 0.48,
-           [[("仅作文献综述（未入实验）：", {"bold": True, "color": S.INK}),
-             ("迭代式 DeepCluster (2018)、SwAV (2020)；文本引导 TAC (ICML 2024)、VLM4Cluster (arXiv:2609.36648 预印本)。", {})]],
-           size=11.0, color=S.BODY, align="c", anchor="m")
+        d.rect(s, x, fy, fw, 0.40, fill=tint)
+        d.text(s, x + 0.10, fy + 0.05, fw - 0.20, 0.30, fam, size=11.5, bold=True, color=color, align="c", anchor="m")
+        d.text(s, x + 0.12, fy + 0.50, fw - 0.24, 0.84, models, size=10.8, bold=True, color=S.INK, align="c", line=1.24, anchor="m")
+        d.line(s, x + 0.16, fy + 1.42, x + fw - 0.16, fy + 1.42, color=S.HAIRLINE, width=0.8)
+        d.text(s, x + 0.10, fy + 1.48, fw - 0.20, 0.48, role, size=9.6, color=S.SECONDARY, align="c", line=1.20, anchor="m")
 
 
 def s06c_method_traits(d: Deck):
-    s = d.slide("S06c_method_traits", SECTION["concept"],
-                "11 种入围方法各有什么特点？机制、优势与短板一览",
-                lede="先看清每种方法的“长板”与“暗礁”，后续基准、加噪、小样本与消融实验的胜负规律就能提前预判。",
-                source="注：$\\mathrm{SSE}$ 指每张图所有像素的平方重构误差之和；表中口径（GMM 标准化对角协方差、VaDE 每图 $\\mathrm{SSE}$、对比学习小 CNN）与实测一致。")
+    s = d.slide("S06c_method_traits", SECTION["concept"], "11 种方法各有什么特点？")
 
     rows = [
         ["家族", "方法", "核心做法（一句话）", "突出特点 / 优势", "主要短板 / 实现边界"],
         ["经典统计", "K-means", "像素空间最小化簇内平方距离", "最简极快、天然抗各向同性噪声", "像素平移/背景即失效，假设球形等方差簇"],
-        ["经典统计", "PCA + K-means", "线性主成分降维后再跑 K-means", "速度极快、去噪稳健、强工程基线", "仅限线性投影，捉不到非线性视觉流形"],
+        ["经典统计", "PCA + K-means", "线性主成分降维后再跑 K-means", "速度极快、去噪稳健、工程基线", "仅限线性投影，捉不到非线性视觉流形"],
         ["经典统计", "GMM", "标准化像素上 EM 拟合高斯混合", "给出软归属概率与各向异性方差", "边缘零方差像素遇测试噪声极易全簇塌缩"],
         ["自编码器", "AE + K-means", "重构预训练编码器后离线 K-means", "先学非线性语义再分，稳定不塌缩", "表示学习不感知聚类目标，簇边界偏松"],
         ["自编码器", "DEC", "Student-t 软分配 + KL 平方锐化自训练", "端到端压紧高置信簇，干净大样本强", "丢弃解码器易拉坏几何，怕噪且怕极小样本"],
@@ -1733,9 +1717,7 @@ def s11b_architectures(d: Deck):
 
 def s11c_deriv_classical_dec(d: Deck):
     s = d.slide("S11c_deriv_classical_dec", SECTION["deriv"],
-                "原始数学推导（一）：经典统计基础与 DEC / IDEC 梯度",
-                lede="直接从损失与似然展开，一步步导出四条核心结论——后面几乎所有加噪与消融现象都能提前从公式里看出来。",
-                source="五条推导均由目标函数直接展开得出（DEC 精确梯度见 Xie et al., ICML 2016 Eq. 4–5），无需另查论文附录。")
+                "原始数学推导（一）：经典统计基础与 DEC / IDEC 梯度")
 
     def card(x, y, w, h, accent, title):
         d.rect(s, x, y, w, h, fill=S.SURFACE, line=S.HAIRLINE, radius=0.04, line_w=0.9)
@@ -2305,38 +2287,25 @@ def s23_selection_guide(d: Deck):
 
 
 def s24_limits(d: Deck):
-    s = d.slide("S24_limits_and_close", SECTION["end"], "局限与展望")
+    s = d.slide("S24_limits_and_close", SECTION["end"], "局限")
     lim = [
-        ("假设已知簇数 $K$：", "实验固定 $K = 10$；未知 $K$ 时需另行估计，估错会明显拉低 ARI（见附录 A03）。"),
+        ("假设已知簇数 $K$：", "实验固定 $K = 10$；未知 $K$ 时需另行估计，估错会明显拉低 ARI。"),
         ("算力限制对比学习：", "SimCLR、CC 仅用 128 维小 CNN 训 100 轮，CC 未加簇熵正则 $-H(Y)$，对比路线被低估。"),
         ("数据规模与模态有限：", "只测试了 3 个小尺寸图像集，结论尚未涵盖文本、表格与高分辨率图像。"),
         ("预训练成本不可直比：", "DINOv2 / CLIP 依赖海量外部数据，训练成本不可与从零训练直接对比。"),
     ]
-    fut = [
-        ("未知 $K$ 的自适应聚类：", "让模型自己发现数据该分几类，而非人工事先指定簇数。"),
-        ("更可靠的无标签选型：", "超越加噪稳定性，寻找能反映真实语义的无标签评估准则。"),
-        ("文字引导的多模态聚类：", "沿 TAC、VLM4Cluster 方向，用语言先验提升语义分组并检验鲁棒性。"),
-    ]
-    for col, (head, items, color) in enumerate([("局限", lim, S.SECONDARY), ("展望", fut, S.DEEP)]):
-        x = MX + col * 6.25
-        w = 5.8
-        d.rule(s, x, 1.72, w, color=S.INK, width=2)
-        d.text(s, x, 1.88, w, 0.42, head, size=19, bold=True, color=S.INK)
-        y = 2.50
-        for lead, rest in items:
-            d.dot(s, x, y + 0.11, color, d=0.12)
-            d.text(s, x + 0.28, y, w - 0.28, 0.85, [[(lead, {"bold": True, "color": S.INK}), (rest, {})]],
-                   size=14, color=S.BODY, line=1.42)
-            y += 0.84
+    d.rule(s, MX, 1.72, CW, color=S.INK, width=2)
+    y = 2.18
+    for lead, rest in lim:
+        d.dot(s, MX, y + 0.12, S.SECONDARY, d=0.12)
+        d.text(s, MX + 0.30, y, CW - 0.30, 0.72, [[(lead, {"bold": True, "color": S.INK}), (rest, {})]],
+               size=15.0, color=S.BODY, line=1.42)
+        y += 0.88
     d.rect(s, 0, 6.05, W, 1.45, fill=S.NIGHT)
-    d.text(s, MX, 6.05, 7.5, 1.45, [[("谢谢，欢迎提问", {"bold": True, "size": 24, "color": "#FFFFFF"})],
-                                   [(REPO_URL.replace("https://", ""), {"size": 12.5, "color": "#A1A1AA"})]],
-           anchor="m", line=1.4)
-    qr = ASSETS / "qr_repo.png"
-    if qr.exists():
-        d.image(s, qr, W - MX - 1.15, 6.2, w=1.15, h=1.15)
-        d.text(s, W - MX - 4.2, 6.05, 2.9, 1.45, "延伸资料（可选）\n开源代码与完整原始实验日志", size=11.5, color="#A1A1AA",
-               align="r", anchor="m", line=1.35)
+    d.text(s, MX, 6.05, 7.5, 1.45,
+           [[("开源代码与完整原始实验日志", {"bold": True, "size": 15, "color": "#FFFFFF"})],
+            [(REPO_URL.replace("https://", ""), {"size": 12.5, "color": "#A1A1AA"})]],
+           anchor="m", line=1.45)
 
 
 # ------------------------------------------------------------------------------- appendix
@@ -2462,7 +2431,6 @@ def a06_references(d: Deck, t: dict):
         "Oquab, M. et al. DINOv2: Learning Robust Visual Features without Supervision. TMLR, 2024.",
         "Li, Y. et al. Image Clustering with External Guidance. ICML, 2024.",
         "Hu, Y. et al. VLM4Cluster: Benchmarking Deep Clustering in the Era of Vision-Language Pre-training. arXiv:2609.36648, 2026（预印本）.",
-        "王学民.《应用多元统计分析》（第六版）. 上海财经大学出版社.",
     ]
     d.text(s, MX, 1.6, CW, 5.3, refs, size=12.5, color=S.BODY, line=1.25, after=7)
 
